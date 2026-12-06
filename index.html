@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TouchBridge — personal use</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #0B1220; color: #E6EBF2; }
+  main { max-width: 760px; margin: 0 auto; padding: 56px 20px 72px; }
+  .badge { display: inline-block; padding: 6px 12px; border-radius: 999px; background: #1B3352; color: #93C5FD; font-size: 13px; font-weight: 600; }
+  h1 { font-size: 42px; margin: 18px 0 8px; letter-spacing: -0.02em; }
+  .sub { color: #93A0B3; font-size: 18px; line-height: 1.55; margin: 0 0 28px; }
+  .card { background: #131C2B; border: 1px solid #25344A; border-radius: 16px; padding: 22px; margin: 16px 0; }
+  .card h2 { margin: 0 0 10px; font-size: 18px; }
+  .card p, .card li { color: #B7C2D4; line-height: 1.6; }
+  ul { margin: 8px 0 0; padding-left: 20px; }
+  .btn { display: inline-block; margin-top: 10px; padding: 13px 22px; border-radius: 12px; background: #3B82F6; color: #fff; text-decoration: none; font-weight: 700; }
+  .btn:hover { background: #2563EB; }
+  code { background: #1C2739; padding: 2px 7px; border-radius: 6px; font-size: 0.92em; }
+  footer { margin-top: 40px; color: #93A0B3; font-size: 13px; line-height: 1.7; }
+  a { color: #93C5FD; }
+</style>
+</head>
+<body>
+<main>
+  <span class="badge">Personal use project</span>
+  <h1>TouchBridge</h1>
+  <p class="sub">Control a phone whose touchscreen has stopped responding, from another Android phone over Bluetooth.</p>
+
+  <div class="card">
+    <h2>Download</h2>
+    <p>Latest signed release APK (same file the app auto-downloads for updates):</p>
+    <a class="btn" href="TouchBridge-2.15.apk">Download TouchBridge 2.15 APK</a>
+    <p>Install the same APK on both phones. On the broken phone choose <strong>Receiver</strong>; on the working phone choose <strong>Controller</strong>. For updates, prefer the in-app updater (Updates &amp; help) so Accessibility stays enabled.</p>
+  </div>
+
+  <div class="card">
+    <h2>What it does</h2>
+    <ul>
+      <li>Touchpad, outline, and pattern modes on the controller</li>
+      <li>Tap, drag (hold 1s in touchpad), scroll, and swipe replayed on the receiver</li>
+      <li>Pointer that only appears while connected, and fades after 8 idle seconds</li>
+      <li>Sound rescue: a DTMF tone restarts the receiver’s Bluetooth server when the screen is stuck</li>
+      <li>Automatic update checks against this page’s <code>update.json</code></li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>About this project</h2>
+    <p>This is a <strong>personal-use project</strong>, built for one household’s phones and shared here as-is. It was created with <a href="https://opencode.ai">OpenCode</a>, an AI coding agent. No warranty, no support guarantee — use at your own risk, and only on devices you own.</p>
+  </div>
+
+  <footer>
+    TouchBridge · Personal use · Created with OpenCode<br>
+    Update feed: <a href="update.json">update.json</a>
+  </footer>
+</main>
+</body>
+</html>
