@@ -1,0 +1,6 @@
+{
+  "versionCode": 26,
+  "versionName": "2.15",
+  "apkUrl": "https://raw.githubusercontent.com/Jupiterisbig18/touchbridge-updates/main/TouchBridge-2.15.apk",
+  "notes": "Pattern position presets with hold-to-edit, hold-to-drag in touchpad, smaller pattern dots, hardcoded GitHub update feed."
+}
