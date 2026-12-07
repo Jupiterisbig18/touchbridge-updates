@@ -26,9 +26,11 @@ To get past it, either:
    Protect**, install the APK, then turn scanning back on, or
 3. Install it from F-Droid once the app is available there.
 
-After installing, if the Accessibility toggle is greyed out, open
-**Settings → Apps → TouchBridge → ⋮ → Allow restricted settings**, then enable
-Accessibility.
+After installing, if the Accessibility toggle is greyed out, ColorOS has put
+the app under "restricted settings". Open **Settings → App Manager (Apps → App
+management) → TouchBridge → ⋮ → Allow restricted settings**, then enable
+Accessibility again. If the menu item is missing, tap the greyed-out toggle
+once to trigger the "Restricted setting" dialog, then look for the menu item.
 
 **It may not install or may not work on your phone.** Behaviour varies by
 manufacturer, Android version, and vendor security software. No warranty, no
