@@ -50,6 +50,10 @@ installs (`adb install -r` fails otherwise).
 
 Created with [OpenCode](https://opencode.ai). Personal use only.
 
+## Verifying releases
+
+SHA-256 hashes and the release signing certificate fingerprint are listed in [RELEASES.md](RELEASES.md).
+
 ## License
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).
