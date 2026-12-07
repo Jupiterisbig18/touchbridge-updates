@@ -26,6 +26,8 @@ public final class BluetoothClient {
         void onCursor(float x, float y);
 
         void onRescuePin(String pin);
+
+        void onBattery(int percent, int plugged, int voltageMv, long energyNwh);
     }
 
     private static final int QUEUE_CAPACITY = 2048;
@@ -245,6 +247,12 @@ public final class BluetoothClient {
                 } else if (command == Protocol.CMD_RESCUE_PIN) {
                     String pin = input.readUTF();
                     listener.onRescuePin(pin);
+                } else if (command == Protocol.CMD_BATTERY) {
+                    int percent = input.readInt();
+                    int plugged = input.readInt();
+                    int voltageMv = input.readInt();
+                    long energyNwh = input.readLong();
+                    listener.onBattery(percent, plugged, voltageMv, energyNwh);
                 }
             }
         } catch (SecurityException error) {
