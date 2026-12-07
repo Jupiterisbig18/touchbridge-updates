@@ -1,0 +1,1 @@
+Receiver battery used since connect on the controller; full-screen outline with Back/Home/Recents at the bottom of the outline.
