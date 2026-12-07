@@ -1,6 +1,6 @@
 {
-  "versionCode": 29,
-  "versionName": "2.18",
-  "apkUrl": "https://raw.githubusercontent.com/Jupiterisbig18/touchbridge-updates/main/TouchBridge-2.18.apk",
-  "notes": "More resilient receiver on Realme/ColorOS: keepalive wakeup every 10 min, restart after task kill, and auto-restart on boot/update/power connected when receiver was enabled."
+  "versionCode": 30,
+  "versionName": "2.19",
+  "apkUrl": "https://raw.githubusercontent.com/Jupiterisbig18/touchbridge-updates/main/TouchBridge-2.19.apk",
+  "notes": "Receiver battery used since connect on the controller, and a full-screen outline mode with Back/Home/Recents at the bottom of the outline."
 }
