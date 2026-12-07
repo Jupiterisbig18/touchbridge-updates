@@ -5,7 +5,7 @@ import java.util.UUID;
 public final class Protocol {
     public static final UUID SERVICE_UUID = UUID.fromString("6f2d7d4a-9c31-4f7b-8a2e-2b9c5f0d7e11");
     public static final String SERVICE_NAME = "TouchBridge";
-    public static final int VERSION = 1;
+    public static final int VERSION = 2;
 
     public static final byte CMD_HELLO = 1;
     public static final byte CMD_WELCOME = 2;
@@ -29,6 +29,12 @@ public final class Protocol {
     public static final byte CMD_TEXT = 15;
     /** int count, then count x (float dx, float dy, int timeMs): a drag from the pointer. */
     public static final byte CMD_DRAG = 16;
+    /**
+     * Receiver -> controller (only when the client negotiated protocol v2 in
+     * HELLO, so older clients never desync): int percent, int pluggedFlags,
+     * int voltageMv, long energyCounterNwh (-1/Long.MIN_VALUE if unsupported).
+     */
+    public static final byte CMD_BATTERY = 17;
 
     public static final byte KEY_BACK = 1;
     public static final byte KEY_HOME = 2;
