@@ -7,9 +7,24 @@ versions, so this fingerprint identifies builds made by this project.
 Verify a download yourself:
 
 ```bash
-apksigner verify --print-certs TouchBridge-2.18.apk
-sha256sum TouchBridge-2.18.apk
+apksigner verify --print-certs TouchBridge-2.19.apk
+sha256sum TouchBridge-2.19.apk
 ```
+
+## 2.19 (versionCode 30)
+
+| Field | Value |
+|---|---|
+| APK | `TouchBridge-2.19.apk` |
+| SHA-256 | `0db04e07121a6bf14c53db933f81465944a4528ab6e948effcd0034ca78830ef` |
+| Signer DN | `CN=TouchBridge, OU=Personal, O=TouchBridge, L=Local, ST=Local, C=IN` |
+| Certificate SHA-256 | `b79448eaf869c8d00ef691b5a9ca9818d65234ac5b0db15e100d744137d6bd7b` |
+
+Changes: the controller now shows the receiver battery used since connecting
+(current %, % used since connect, connected time, charging state; protocol v2
+is negotiated in HELLO so older builds never desync). Outline mode gains a
+**Full screen** option: the outline covers the whole screen edge-to-edge with
+Back / Home / Recents (and Exit) as buttons at the bottom of the outline.
 
 ## 2.18 (versionCode 29)
 
