@@ -47,6 +47,8 @@
     <string name="controller_pair">Pair phone</string>
     <string name="controller_status_disconnected">Not connected</string>
     <string name="controller_status_connecting">Connecting…</string>
+    <string name="controller_status_reconnecting">Connection lost. Reconnecting…</string>
+    <string name="controller_status_reconnecting_in">Connection lost. Reconnecting in %1$ds…</string>
     <string name="controller_status_connected">Connected to %1$s</string>
     <string name="controller_status_error">Connection failed: %1$s</string>
     <string name="controller_no_devices">No paired phones. Pair the receiver in Bluetooth settings first.</string>
