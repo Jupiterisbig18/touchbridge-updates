@@ -49,3 +49,9 @@ installs (`adb install -r` fails otherwise).
 ## Credits
 
 Created with [OpenCode](https://opencode.ai). Personal use only.
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).
+
+Created with [OpenCode](https://opencode.ai) for personal use.
