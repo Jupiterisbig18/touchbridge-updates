@@ -60,6 +60,11 @@ public final class UpdateManager {
      */
     public static void autoCheckAndDownload(Context context) {
         Context appContext = context.getApplicationContext();
+        // F-Droid builds are signed with F-Droid's key, so a GitHub APK could
+        // never install over them. Leave updates to the F-Droid client instead.
+        if (isFdroidInstall(appContext)) {
+            return;
+        }
         String url = Prefs.getUpdateUrl(appContext);
         if (url == null || !url.startsWith("https://")) {
             return;
@@ -262,6 +267,37 @@ public final class UpdateManager {
             return context.getPackageManager().canRequestPackageInstalls();
         }
         return true;
+    }
+
+    /**
+     * True when this copy came from an F-Droid client. Those builds carry
+     * F-Droid's signature, so the GitHub updater must stay out of the way.
+     * Any other installer (sideload, adb, file manager, unknown) keeps the
+     * normal GitHub update path.
+     */
+    public static boolean isFdroidInstall(Context context) {
+        try {
+            PackageManager manager = context.getPackageManager();
+            String installer = null;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                android.content.pm.InstallSourceInfo source =
+                        manager.getInstallSourceInfo(context.getPackageName());
+                installer = source.getInstallingPackageName();
+                if (installer == null) {
+                    installer = source.getInitiatingPackageName();
+                }
+            } else {
+                installer = manager.getInstallerPackageName(context.getPackageName());
+            }
+            if (installer == null) {
+                return false;
+            }
+            return installer.equals("org.fdroid.fdroid")
+                    || installer.equals("org.fdroid.basic")
+                    || installer.startsWith("org.fdroid.");
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     /**
