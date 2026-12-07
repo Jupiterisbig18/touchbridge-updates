@@ -1,6 +1,6 @@
 {
-  "versionCode": 28,
-  "versionName": "2.17",
-  "apkUrl": "https://raw.githubusercontent.com/Jupiterisbig18/touchbridge-updates/main/TouchBridge-2.17.apk",
-  "notes": "Auto-reconnect after idle/Bluetooth drops (controller retries with backoff), plus watchdogs that detect stuck RFCOMM links so the receiver returns to listening."
+  "versionCode": 29,
+  "versionName": "2.18",
+  "apkUrl": "https://raw.githubusercontent.com/Jupiterisbig18/touchbridge-updates/main/TouchBridge-2.18.apk",
+  "notes": "More resilient receiver on Realme/ColorOS: keepalive wakeup every 10 min, restart after task kill, and auto-restart on boot/update/power connected when receiver was enabled."
 }
