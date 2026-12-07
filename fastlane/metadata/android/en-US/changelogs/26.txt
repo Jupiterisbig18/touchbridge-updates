@@ -1,0 +1,1 @@
+First public release: two-phone Bluetooth control, touchpad/outline/pattern modes, hold-to-drag, pointer presets, sound rescue, in-app updates.
