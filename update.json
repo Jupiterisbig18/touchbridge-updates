@@ -1,6 +1,6 @@
 {
-  "versionCode": 26,
-  "versionName": "2.15",
-  "apkUrl": "https://raw.githubusercontent.com/Jupiterisbig18/touchbridge-updates/main/TouchBridge-2.15.apk",
-  "notes": "Pattern position presets with hold-to-edit, hold-to-drag in touchpad, smaller pattern dots, hardcoded GitHub update feed."
+  "versionCode": 27,
+  "versionName": "2.16",
+  "apkUrl": "https://raw.githubusercontent.com/Jupiterisbig18/touchbridge-updates/main/TouchBridge-2.16.apk",
+  "notes": "Installer-aware updates: copies installed from F-Droid leave updating to F-Droid (with an Open F-Droid button), while GitHub/sideload copies keep the built-in updater."
 }
