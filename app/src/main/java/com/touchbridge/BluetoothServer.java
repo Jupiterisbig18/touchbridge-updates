@@ -178,6 +178,23 @@ public final class BluetoothServer {
         }
         listener.onConnected(socket.getRemoteDevice());
 
+        final long[] lastRead = new long[]{System.currentTimeMillis()};
+        Thread watchdog = new Thread(() -> {
+            while (isCurrent(token) && clientSocket == socket) {
+                try {
+                    Thread.sleep(5000L);
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+                if (System.currentTimeMillis() - lastRead[0] > 25000L) {
+                    closeQuietly(socket);
+                    break;
+                }
+            }
+        }, "TouchBridge-ServerWatchdog");
+        watchdog.start();
+
         try (DataInputStream in = new DataInputStream(socket.getInputStream());
              DataOutputStream out = new DataOutputStream(socket.getOutputStream())) {
             while (isCurrent(token)) {
@@ -187,6 +204,7 @@ public final class BluetoothServer {
                 } catch (EOFException end) {
                     break;
                 }
+                lastRead[0] = System.currentTimeMillis();
                 listener.onCommand(command, in, out);
                 out.flush();
             }
@@ -194,6 +212,7 @@ public final class BluetoothServer {
             // Normal disconnect or the phone went out of range.
         } finally {
             closeQuietly(socket);
+            watchdog.interrupt();
             if (clientSocket == socket) {
                 clientSocket = null;
                 clientName = "";
