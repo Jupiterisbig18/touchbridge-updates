@@ -11,9 +11,13 @@ public class BootReceiver extends BroadcastReceiver {
             return;
         }
         String action = intent.getAction();
-        if ((Intent.ACTION_BOOT_COMPLETED.equals(action)
-                || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action))
-                && Prefs.isReceiverEnabled(context)) {
+        boolean shouldStart = Intent.ACTION_BOOT_COMPLETED.equals(action)
+                || Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(action)
+                || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
+                || Intent.ACTION_POWER_CONNECTED.equals(action)
+                || "android.intent.action.QUICKBOOT_POWERON".equals(action)
+                || "com.htc.intent.action.QUICKBOOT_POWERON".equals(action);
+        if (shouldStart && Prefs.isReceiverEnabled(context)) {
             ReceiverService.start(context);
         }
     }
