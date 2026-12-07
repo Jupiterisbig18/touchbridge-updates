@@ -25,10 +25,12 @@ public class ReceiverService extends Service {
     public static final String ACTION_RESTART = "com.touchbridge.action.RESTART";
     public static final String ACTION_REFRESH = "com.touchbridge.action.REFRESH";
     public static final String ACTION_SYNC = "com.touchbridge.action.SYNC";
+    public static final String ACTION_KEEPALIVE = "com.touchbridge.action.KEEPALIVE";
 
     private static final String CHANNEL_ID = "touchbridge_receiver";
     private static final int NOTIFICATION_ID = 4101;
     private static final long RESCUE_COOLDOWN_MS = 15000L;
+    private static final long KEEPALIVE_MS = 10L * 60L * 1000L;
     private static volatile Status status = new Status();
     private static volatile ReceiverService instance;
 
@@ -137,6 +139,7 @@ public class ReceiverService extends Service {
         String action = intent == null ? ACTION_START : intent.getAction();
         if (ACTION_STOP.equals(action)) {
             Prefs.setReceiverEnabled(this, false);
+            cancelKeepalive();
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -156,13 +159,96 @@ public class ReceiverService extends Service {
             restartServer();
         } else if (ACTION_REFRESH.equals(action) || ACTION_SYNC.equals(action)) {
             refreshSoundRescue();
+        } else if (ACTION_KEEPALIVE.equals(action)) {
+            // Wake-up ping from AlarmManager: keep the service alive and make sure
+            // the Bluetooth server is listening (Realme power saving may have
+            // paused/killed background work).
+            if (server == null) {
+                startServer();
+            } else if (!server.isConnected() && !getStatus().listening) {
+                server.restart();
+            }
+            refreshSoundRescue();
         }
         updateNotification();
+        scheduleKeepalive();
         return START_STICKY;
     }
 
     @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        // ColorOS/Realme can swipe-kill the task; if the user didn't stop the
+        // receiver, ask the system to restart it.
+        if (Prefs.isReceiverEnabled(this)) {
+            scheduleServiceRestart(1500L);
+        }
+        super.onTaskRemoved(rootIntent);
+    }
+
+    private void scheduleServiceRestart(long delayMs) {
+        try {
+            Intent restart = new Intent(getApplicationContext(), ReceiverService.class);
+            restart.setAction(ACTION_START);
+            android.app.AlarmManager am =
+                    (android.app.AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            PendingIntent pi = PendingIntent.getService(getApplicationContext(), 4103,
+                    restart, PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_IMMUTABLE);
+            if (am == null) {
+                return;
+            }
+            long when = android.os.SystemClock.elapsedRealtime() + delayMs;
+            try {
+                am.setExactAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, when, pi);
+            } catch (Throwable noExact) {
+                am.setAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, when, pi);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void scheduleKeepalive() {
+        if (!Prefs.isReceiverEnabled(this)) {
+            cancelKeepalive();
+            return;
+        }
+        try {
+            Intent keepalive = new Intent(getApplicationContext(), ReceiverService.class);
+            keepalive.setAction(ACTION_KEEPALIVE);
+            android.app.AlarmManager am =
+                    (android.app.AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            PendingIntent pi = PendingIntent.getService(getApplicationContext(), 4104,
+                    keepalive, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            if (am == null) {
+                return;
+            }
+            long when = android.os.SystemClock.elapsedRealtime() + KEEPALIVE_MS;
+            try {
+                am.setExactAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, when, pi);
+            } catch (Throwable noExact) {
+                am.setAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, when, pi);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void cancelKeepalive() {
+        try {
+            Intent keepalive = new Intent(getApplicationContext(), ReceiverService.class);
+            keepalive.setAction(ACTION_KEEPALIVE);
+            android.app.AlarmManager am =
+                    (android.app.AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            PendingIntent pi = PendingIntent.getService(getApplicationContext(), 4104,
+                    keepalive, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            if (am != null) {
+                am.cancel(pi);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Override
     public void onDestroy() {
+        boolean shouldRestart = Prefs.isReceiverEnabled(this);
         mainHandler.removeCallbacks(soundRecheck);
         stopSoundRescue();
         releaseSoundWakeLock();
@@ -187,6 +273,11 @@ public class ReceiverService extends Service {
             foregroundStarted = false;
         }
         super.onDestroy();
+        if (shouldRestart) {
+            // Schedule via AlarmManager: direct starts from background can be
+            // blocked on Android 12+ / OEM power savers.
+            scheduleServiceRestart(1500L);
+        }
     }
 
     @Override
