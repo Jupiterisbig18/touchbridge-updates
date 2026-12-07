@@ -47,6 +47,44 @@ public class UpdateActivity extends android.app.Activity {
         findViewById(R.id.buttonPickApk).setOnClickListener(v -> pickApk());
         findViewById(R.id.buttonInstallPermission).setOnClickListener(v -> openInstallSettings());
         installOnlineButton.setOnClickListener(v -> downloadAndInstall());
+
+        if (UpdateManager.isFdroidInstall(this)) {
+            setUpFdroidMode();
+        }
+    }
+
+    /**
+     * F-Droid installs update through the F-Droid client. Its builds are signed
+     * with F-Droid's key, so the GitHub feed and manual APK install would only
+     * fail with a signature mismatch — hide them instead.
+     */
+    private void setUpFdroidMode() {
+        findViewById(R.id.updateFeedCard).setVisibility(View.GONE);
+        findViewById(R.id.manualInstallCard).setVisibility(View.GONE);
+        findViewById(R.id.fdroidCard).setVisibility(View.VISIBLE);
+        findViewById(R.id.buttonOpenFdroid).setOnClickListener(v -> openFdroid());
+        TextView help = findViewById(R.id.updateHelp);
+        help.setText(R.string.updates_fdroid_text);
+    }
+
+    private void openFdroid() {
+        Intent launch = getPackageManager().getLaunchIntentForPackage("org.fdroid.fdroid");
+        if (launch == null) {
+            launch = getPackageManager().getLaunchIntentForPackage("org.fdroid.basic");
+        }
+        if (launch != null) {
+            try {
+                startActivity(launch);
+                return;
+            } catch (Throwable ignored) {
+            }
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://f-droid.org/packages/" + getPackageName() + "/")));
+        } catch (Throwable error) {
+            Toast.makeText(this, R.string.updates_fdroid_missing, Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override
