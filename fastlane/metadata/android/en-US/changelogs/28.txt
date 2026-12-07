@@ -1,0 +1,1 @@
+Fix idle disconnects: controller auto-reconnects after a dropped/stuck Bluetooth link, and both sides detect dead RFCOMM links so the receiver returns to listening.
