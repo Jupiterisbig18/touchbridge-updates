@@ -74,6 +74,7 @@ public class DeviceOutlineView extends View {
     private boolean trackingEdge;
     private boolean trackingPointer;
     private boolean patternMode;
+    private boolean fullScreen;
     private boolean trackingPattern;
     private float patternTouchX;
     private float patternTouchY;
@@ -146,6 +147,19 @@ public class DeviceOutlineView extends View {
         invalidate();
     }
 
+    /**
+     * Full-screen outline: the device rect fills the whole view (normalized
+     * coordinates stretch to the view instead of letterboxing by aspect).
+     */
+    public void setFullScreen(boolean enabled) {
+        fullScreen = enabled;
+        invalidate();
+    }
+
+    public boolean isFullScreen() {
+        return fullScreen;
+    }
+
     public void setConnected(boolean connected) {
         if (!connected) {
             cursorVisible = false;
@@ -160,7 +174,7 @@ public class DeviceOutlineView extends View {
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         computeRects();
-        float radius = 26f * density;
+        float radius = fullScreen ? 0f : 26f * density;
         canvas.drawRoundRect(deviceRect, radius, radius, screenPaint);
         canvas.drawRoundRect(deviceRect, radius, radius, outlinePaint);
         if (patternMode) {
@@ -443,23 +457,31 @@ public class DeviceOutlineView extends View {
     }
 
     private void computeRects() {
-        float padding = 18f * density;
-        float availableWidth = getWidth() - padding * 2f;
-        float availableHeight = getHeight() - padding * 2f;
-        if (availableWidth <= 0f || availableHeight <= 0f) {
-            deviceRect.set(0f, 0f, 0f, 0f);
-            pointerRect.set(0f, 0f, 0f, 0f);
-            return;
+        if (fullScreen) {
+            deviceRect.set(0f, 0f, getWidth(), getHeight());
+            if (deviceRect.width() <= 0f || deviceRect.height() <= 0f) {
+                pointerRect.set(0f, 0f, 0f, 0f);
+                return;
+            }
+        } else {
+            float padding = 18f * density;
+            float availableWidth = getWidth() - padding * 2f;
+            float availableHeight = getHeight() - padding * 2f;
+            if (availableWidth <= 0f || availableHeight <= 0f) {
+                deviceRect.set(0f, 0f, 0f, 0f);
+                pointerRect.set(0f, 0f, 0f, 0f);
+                return;
+            }
+            float width = availableHeight * aspect;
+            float height = availableHeight;
+            if (width > availableWidth) {
+                width = availableWidth;
+                height = availableWidth / aspect;
+            }
+            float left = (getWidth() - width) / 2f;
+            float top = (getHeight() - height) / 2f;
+            deviceRect.set(left, top, left + width, top + height);
         }
-        float width = availableHeight * aspect;
-        float height = availableHeight;
-        if (width > availableWidth) {
-            width = availableWidth;
-            height = availableWidth / aspect;
-        }
-        float left = (getWidth() - width) / 2f;
-        float top = (getHeight() - height) / 2f;
-        deviceRect.set(left, top, left + width, top + height);
 
         // Pointer box: centered horizontally, its center above the device center,
         // leaving a wider band at the bottom for swipe gestures.
