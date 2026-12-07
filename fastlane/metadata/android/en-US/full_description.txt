@@ -1,0 +1,16 @@
+TouchBridge lets a working Android phone control a phone whose touchscreen has stopped responding.
+
+Install the same app on both phones and pick a role:
+
+Receiver (the phone with the broken screen)
+- Injects a pointer, taps, drags, swipes, scrolling and Back/Home/Recents through Android's Accessibility service.
+- Runs as a foreground service so it keeps working with the screen off.
+- Optional sound rescue: listens for a DTMF tone while disconnected so a stuck receiver can restart its Bluetooth server.
+
+Controller (the working phone)
+- Touchpad with tap, hold-to-drag and two-finger scroll.
+- Device-outline mode: draw directly on an outline of the other phone's screen for taps, drags and swipes.
+- Pattern mode with two saved positions for the nine-dot grid.
+- Password entry screens: pattern dots and a normal keyboard.
+
+No root, no accounts, no analytics. The only network use is checking an HTTPS update manifest.
