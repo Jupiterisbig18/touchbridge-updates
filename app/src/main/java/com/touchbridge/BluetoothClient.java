@@ -37,6 +37,7 @@ public final class BluetoothClient {
     private volatile boolean running;
     private volatile boolean connected;
     private volatile boolean senderRunning;
+    private volatile long lastReadMs;
     private Thread thread;
     private Thread senderThread;
     private Thread pingThread;
@@ -219,6 +220,7 @@ public final class BluetoothClient {
 
             connected = true;
             senderRunning = true;
+            lastReadMs = System.currentTimeMillis();
             senderThread = new Thread(this::senderLoop, "TouchBridge-BluetoothSender");
             senderThread.start();
             pingThread = new Thread(this::pingLoop, "TouchBridge-BluetoothKeepAlive");
@@ -227,6 +229,7 @@ public final class BluetoothClient {
 
             while (running) {
                 byte command = input.readByte();
+                lastReadMs = System.currentTimeMillis();
                 if (command == Protocol.CMD_WELCOME) {
                     int version = input.readInt();
                     int width = input.readInt();
@@ -266,7 +269,12 @@ public final class BluetoothClient {
         }
     }
 
-    /** Keeps an idle link alive: ping every 4 seconds regardless of input. */
+    /**
+     * Keeps an idle link alive and detects half-dead RFCOMM sockets.
+     * Android's BluetoothSocket has no read timeout, so a radio/doze drop can
+     * leave readByte() blocked forever; we close the socket when no data
+     * (including the pong) arrives for long enough.
+     */
     private void pingLoop() {
         while (running && connected) {
             try {
@@ -276,6 +284,11 @@ public final class BluetoothClient {
                 break;
             }
             if (!running || !connected) {
+                break;
+            }
+            long idle = System.currentTimeMillis() - lastReadMs;
+            if (lastReadMs > 0 && idle > 20000L) {
+                connectionLost(new IOException("Link timed out"));
                 break;
             }
             sendPing();
