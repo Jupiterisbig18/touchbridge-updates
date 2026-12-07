@@ -148,7 +148,7 @@
     <string name="bluetooth_unavailable">Bluetooth is not available on this phone.</string>
     <string name="bluetooth_disabled">Bluetooth is turned off. Turn it on in settings.</string>
     <string name="accessibility_not_enabled">TouchBridge Accessibility is not enabled. Enable it in Settings → Accessibility.</string>
-    <string name="battery_dialog_message">To keep the receiver alive on Realme UI, allow TouchBridge to ignore battery optimization and enable Auto-start in App info.</string>
+    <string name="battery_dialog_message">To keep the receiver alive on Realme UI: allow battery optimization exception, enable Auto-start, and also allow background activity. Realme power saving can turn background access off below the battery threshold, which stops the receiver.</string>
     <string name="battery_dialog_open">Open battery settings</string>
     <string name="battery_dialog_auto_start">Open app info</string>
     <string name="update_install_opened">Android installer opened. Follow the prompts to update.</string>
