@@ -44,6 +44,10 @@ public class ControllerActivity extends android.app.Activity {
     private int mode = MODE_OUTLINE;
     private BluetoothClient client;
     private int connectionToken;
+    private final android.os.Handler mainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable reconnectRunnable = this::autoReconnect;
+    private boolean userDisconnected;
+    private int reconnectAttempts;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -200,6 +204,9 @@ public class ControllerActivity extends android.app.Activity {
 
     @Override
     protected void onDestroy() {
+        userDisconnected = true;
+        cancelReconnect();
+        mainHandler.removeCallbacksAndMessages(null);
         connectionToken++;
         if (client != null) {
             client.close();
@@ -281,26 +288,47 @@ public class ControllerActivity extends android.app.Activity {
     }
 
     private void connectSelected() {
+        connectSelected(false);
+    }
+
+    private void connectSelected(boolean automatic) {
+        cancelReconnect();
+        userDisconnected = false;
         if (adapter == null) {
-            Toast.makeText(this, R.string.bluetooth_unavailable, Toast.LENGTH_LONG).show();
+            if (!automatic) {
+                Toast.makeText(this, R.string.bluetooth_unavailable, Toast.LENGTH_LONG).show();
+            }
             return;
         }
         try {
             if (!adapter.isEnabled()) {
-                Toast.makeText(this, R.string.bluetooth_disabled, Toast.LENGTH_LONG).show();
-                startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
+                if (!automatic) {
+                    Toast.makeText(this, R.string.bluetooth_disabled, Toast.LENGTH_LONG).show();
+                    startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
+                } else {
+                    scheduleReconnect();
+                }
                 return;
             }
         } catch (SecurityException error) {
-            Permissions.requestControllerPermissions(this);
+            if (!automatic) {
+                Permissions.requestControllerPermissions(this);
+            }
             return;
         }
 
         if (devices.isEmpty()) {
-            Toast.makeText(this, R.string.controller_no_devices, Toast.LENGTH_LONG).show();
-            try {
-                startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
-            } catch (Throwable ignored) {
+            loadDevices();
+        }
+        if (devices.isEmpty()) {
+            if (!automatic) {
+                Toast.makeText(this, R.string.controller_no_devices, Toast.LENGTH_LONG).show();
+                try {
+                    startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
+                } catch (Throwable ignored) {
+                }
+            } else {
+                scheduleReconnect();
             }
             return;
         }
@@ -315,9 +343,10 @@ public class ControllerActivity extends android.app.Activity {
             client.close();
         }
         final int token = ++connectionToken;
-        statusText.setText(R.string.controller_status_connecting);
+        statusText.setText(automatic ? R.string.controller_status_reconnecting
+                : R.string.controller_status_connecting);
         statusText.setTextColor(getColor(R.color.text_secondary));
-        connectButton.setEnabled(false);
+        connectButton.setEnabled(true);
         touchpad.setConnected(false);
 
         client = new BluetoothClient(device, new BluetoothClient.Listener() {
@@ -327,6 +356,7 @@ public class ControllerActivity extends android.app.Activity {
                     if (token != connectionToken) {
                         return;
                     }
+                    reconnectAttempts = 0;
                     statusText.setText(getString(R.string.controller_status_connected, deviceName));
                     statusText.setTextColor(getColor(R.color.success));
                     connectButton.setText(R.string.controller_disconnect);
@@ -363,7 +393,7 @@ public class ControllerActivity extends android.app.Activity {
                     if (token != connectionToken) {
                         return;
                     }
-                    resetConnection(reason);
+                    resetConnection(reason, !userDisconnected);
                 });
             }
 
@@ -373,7 +403,7 @@ public class ControllerActivity extends android.app.Activity {
                     if (token != connectionToken) {
                         return;
                     }
-                    resetConnection(message);
+                    resetConnection(message, !userDisconnected);
                 });
             }
 
@@ -493,6 +523,10 @@ public class ControllerActivity extends android.app.Activity {
     }
 
     private void resetConnection(String message) {
+        resetConnection(message, false);
+    }
+
+    private void resetConnection(String message, boolean allowReconnect) {
         touchpad.setConnected(false);
         outlineView.setConnected(false);
         connectButton.setText(R.string.controller_connect);
@@ -506,9 +540,14 @@ public class ControllerActivity extends android.app.Activity {
         if (old != null) {
             old.close();
         }
+        if (allowReconnect && !userDisconnected) {
+            scheduleReconnect();
+        }
     }
 
     private void disconnect() {
+        userDisconnected = true;
+        cancelReconnect();
         connectionToken++;
         if (client != null) {
             client.close();
@@ -520,6 +559,42 @@ public class ControllerActivity extends android.app.Activity {
         connectButton.setEnabled(true);
         statusText.setText(R.string.controller_status_disconnected);
         statusText.setTextColor(getColor(R.color.text_secondary));
+    }
+
+    private void scheduleReconnect() {
+        if (userDisconnected || isFinishing() || isDestroyed()) {
+            return;
+        }
+        mainHandler.removeCallbacks(reconnectRunnable);
+        long delayMs = Math.min(15000L, 2000L * (1L << Math.min(reconnectAttempts, 3)));
+        reconnectAttempts++;
+        statusText.setText(getString(R.string.controller_status_reconnecting_in, delayMs / 1000L));
+        statusText.setTextColor(getColor(R.color.text_secondary));
+        mainHandler.postDelayed(reconnectRunnable, delayMs);
+    }
+
+    private void autoReconnect() {
+        if (userDisconnected || isFinishing() || isDestroyed()) {
+            return;
+        }
+        if (client != null && client.isConnected()) {
+            return;
+        }
+        if (adapter != null) {
+            try {
+                if (!adapter.isEnabled()) {
+                    scheduleReconnect();
+                    return;
+                }
+            } catch (SecurityException ignored) {
+            }
+        }
+        connectSelected(true);
+    }
+
+    private void cancelReconnect() {
+        mainHandler.removeCallbacks(reconnectRunnable);
+        reconnectAttempts = 0;
     }
 
     private void sendKey(byte key) {
