@@ -15,6 +15,8 @@
   .card { background: #131C2B; border: 1px solid #25344A; border-radius: 16px; padding: 22px; margin: 16px 0; }
   .card h2 { margin: 0 0 10px; font-size: 18px; }
   .card p, .card li { color: #B7C2D4; line-height: 1.6; }
+  .warn { background: #2A2113; border-color: #7A5C1E; }
+  .warn h2 { color: #FBBF24; }
   ul { margin: 8px 0 0; padding-left: 20px; }
   .btn { display: inline-block; margin-top: 10px; padding: 13px 22px; border-radius: 12px; background: #3B82F6; color: #fff; text-decoration: none; font-weight: 700; }
   .btn:hover { background: #2563EB; }
@@ -29,10 +31,17 @@
   <h1>TouchBridge</h1>
   <p class="sub">Control a phone whose touchscreen has stopped responding, from another Android phone over Bluetooth.</p>
 
+  <div class="card warn">
+    <h2>⚠️ Play Protect may block the install</h2>
+    <p>This app is <strong>not on Google Play</strong>. Play Protect does not recognise it and may refuse the installation ("App not installed", "Unsafe app blocked", or the installer closing silently).</p>
+    <p>Tap <strong>More details → Install anyway</strong>, or turn off <em>Scan apps with Play Protect</em> in the Play Store while installing. The APK is signed; its hash and certificate fingerprint are in <a href="https://github.com/Jupiterisbig18/touchbridge-updates/blob/main/RELEASES.md">RELEASES.md</a>.</p>
+    <p><strong>It may not install or may not work on your phone.</strong> Shared as-is, no warranty. Only use it on devices you own.</p>
+  </div>
+
   <div class="card">
     <h2>Download</h2>
     <p>Latest signed release APK (same file the app auto-downloads for updates):</p>
-    <a class="btn" href="TouchBridge-2.16.apk">Download TouchBridge 2.16 APK</a>
+    <a class="btn" href="https://github.com/Jupiterisbig18/touchbridge-updates/releases/download/v2.16/TouchBridge-2.16.apk">Download TouchBridge 2.16 APK</a>
     <p>Install the same APK on both phones. On the broken phone choose <strong>Receiver</strong>; on the working phone choose <strong>Controller</strong>. For updates, prefer the in-app updater (Updates &amp; help) so Accessibility stays enabled.</p>
   </div>
 
