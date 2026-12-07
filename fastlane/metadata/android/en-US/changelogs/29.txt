@@ -1,0 +1,1 @@
+Realme/ColorOS resilience: keepalive alarm restarts the receiver if background work is paused, service restarts after task removal, and boot/update/power-connected events bring it back when enabled.
