@@ -7,9 +7,23 @@ versions, so this fingerprint identifies builds made by this project.
 Verify a download yourself:
 
 ```bash
-apksigner verify --print-certs TouchBridge-2.17.apk
-sha256sum TouchBridge-2.17.apk
+apksigner verify --print-certs TouchBridge-2.18.apk
+sha256sum TouchBridge-2.18.apk
 ```
+
+## 2.18 (versionCode 29)
+
+| Field | Value |
+|---|---|
+| APK | `TouchBridge-2.18.apk` |
+| SHA-256 | `29f51ab95a40230ec9fbe5476740230a835b371f8e2da977530d56135ffde6cb` |
+| Signer DN | `CN=TouchBridge, OU=Personal, O=TouchBridge, L=Local, ST=Local, C=IN` |
+| Certificate SHA-256 | `b79448eaf869c8d00ef691b5a9ca9818d65234ac5b0db15e100d744137d6bd7b` |
+
+Changes: Realme/ColorOS resilience. A keepalive alarm wakes the receiver every
+10 minutes to confirm the Bluetooth server is listening, the service schedules
+a restart if the task is removed, and boot/update/power-connected broadcasts
+restart the receiver when it was enabled.
 
 ## 2.17 (versionCode 28)
 
