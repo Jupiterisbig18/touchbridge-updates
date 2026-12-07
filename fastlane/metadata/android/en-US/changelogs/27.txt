@@ -1,0 +1,1 @@
+Updates now know where the app was installed from: F-Droid copies leave updates to F-Droid, GitHub copies keep the built-in updater.
