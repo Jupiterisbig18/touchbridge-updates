@@ -32,8 +32,17 @@
   <div class="card">
     <h2>Download</h2>
     <p>Latest signed release APK (same file the app auto-downloads for updates):</p>
-    <a class="btn" href="TouchBridge-2.15.apk">Download TouchBridge 2.15 APK</a>
+    <a class="btn" href="TouchBridge-2.16.apk">Download TouchBridge 2.16 APK</a>
     <p>Install the same APK on both phones. On the broken phone choose <strong>Receiver</strong>; on the working phone choose <strong>Controller</strong>. For updates, prefer the in-app updater (Updates &amp; help) so Accessibility stays enabled.</p>
+  </div>
+
+  <div class="card">
+    <h2>Updates</h2>
+    <p>The app checks where it was installed from:</p>
+    <ul>
+      <li><strong>Installed from this page or a file</strong> — checks <code>update.json</code> here once a day, downloads in the background, and asks for one tap to install.</li>
+      <li><strong>Installed from F-Droid</strong> — the built-in updater turns itself off and the app points you to F-Droid instead, because F-Droid signs the app with its own key.</li>
+    </ul>
   </div>
 
   <div class="card">
@@ -54,7 +63,7 @@
 
   <footer>
     TouchBridge · Personal use · Created with OpenCode<br>
-    Update feed: <a href="update.json">update.json</a>
+    Update feed: <a href="update.json">update.json</a> · Source (GPL-3.0): <a href="https://github.com/Jupiterisbig18/touchbridge-updates">GitHub</a>
   </footer>
 </main>
 </body>
