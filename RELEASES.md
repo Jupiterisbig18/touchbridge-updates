@@ -1,0 +1,35 @@
+# Releases
+
+Every APK published in this repository is built from the source here and signed
+with the project's release key. The signing certificate is identical across
+versions, so this fingerprint identifies builds made by this project.
+
+Verify a download yourself:
+
+```bash
+apksigner verify --print-certs TouchBridge-2.16.apk
+sha256sum TouchBridge-2.16.apk
+```
+
+## 2.16 (versionCode 27)
+
+| Field | Value |
+|---|---|
+| APK | `TouchBridge-2.16.apk` |
+| Size | 175185 bytes |
+| SHA-256 | `1c4205c54fdbb3fa6b1be492875ad522973f6b9992d0da76dc89a4e9e18e2cfa` |
+| Signer DN | `CN=TouchBridge, OU=Personal, O=TouchBridge, L=Local, ST=Local, C=IN` |
+| Certificate SHA-256 | `b79448eaf869c8d00ef691b5a9ca9818d65234ac5b0db15e100d744137d6bd7b` |
+
+Changes: updates detect where the app was installed from. F-Droid copies leave
+updating to F-Droid; GitHub and sideload copies keep the built-in updater.
+
+## 2.15 (versionCode 26)
+
+| Field | Value |
+|---|---|
+| APK | `TouchBridge-2.15.apk` |
+| SHA-256 | `efd6ed514da3f928f58da56c22a5ea3b6c5862f515cd1f7e5491e29f5641f041` |
+| Certificate SHA-256 | `b79448eaf869c8d00ef691b5a9ca9818d65234ac5b0db15e100d744137d6bd7b` |
+
+Changes: hardcoded GitHub update feed; pattern presets, hold-to-drag.
