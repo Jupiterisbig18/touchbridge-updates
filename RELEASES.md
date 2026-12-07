@@ -7,9 +7,22 @@ versions, so this fingerprint identifies builds made by this project.
 Verify a download yourself:
 
 ```bash
-apksigner verify --print-certs TouchBridge-2.16.apk
-sha256sum TouchBridge-2.16.apk
+apksigner verify --print-certs TouchBridge-2.17.apk
+sha256sum TouchBridge-2.17.apk
 ```
+
+## 2.17 (versionCode 28)
+
+| Field | Value |
+|---|---|
+| APK | `TouchBridge-2.17.apk` |
+| SHA-256 | `d47f1f5f0f068c0b620faab9f3818ba2f5f5d23a8de180f890cd856f7234dc8e` |
+| Signer DN | `CN=TouchBridge, OU=Personal, O=TouchBridge, L=Local, ST=Local, C=IN` |
+| Certificate SHA-256 | `b79448eaf869c8d00ef691b5a9ca9818d65234ac5b0db15e100d744137d6bd7b` |
+
+Changes: auto-reconnect after idle/Bluetooth drops (controller retries with
+backoff), and watchdogs on both sides close stuck RFCOMM links so the receiver
+returns to listening.
 
 ## 2.16 (versionCode 27)
 
