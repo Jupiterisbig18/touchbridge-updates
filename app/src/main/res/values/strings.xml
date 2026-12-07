@@ -112,6 +112,10 @@
     <string name="updates_choose_apk">Choose a TouchBridge APK</string>
     <string name="updates_install_permission">Android may ask you to allow installs from TouchBridge.</string>
     <string name="updates_notes_title">Release notes</string>
+    <string name="updates_fdroid_title">Updates come from F-Droid</string>
+    <string name="updates_fdroid_text">This copy was installed by F-Droid, so the built-in GitHub updater is turned off. Open F-Droid and use its Updates tab to install new versions. F-Droid signs the app with its own key, so a GitHub APK could not install over this copy anyway.</string>
+    <string name="updates_open_fdroid">Open F-Droid</string>
+    <string name="updates_fdroid_missing">F-Droid is not installed. You can get it from https://f-droid.org</string>
 
     <string name="accessibility_label">TouchBridge receiver</string>
     <string name="accessibility_summary">Lets TouchBridge turn controller touches into taps, swipes, and navigation actions.</string>
