@@ -1,6 +1,6 @@
 {
-  "versionCode": 27,
-  "versionName": "2.16",
-  "apkUrl": "https://raw.githubusercontent.com/Jupiterisbig18/touchbridge-updates/main/TouchBridge-2.16.apk",
-  "notes": "Installer-aware updates: copies installed from F-Droid leave updating to F-Droid (with an Open F-Droid button), while GitHub/sideload copies keep the built-in updater."
+  "versionCode": 28,
+  "versionName": "2.17",
+  "apkUrl": "https://raw.githubusercontent.com/Jupiterisbig18/touchbridge-updates/main/TouchBridge-2.17.apk",
+  "notes": "Auto-reconnect after idle/Bluetooth drops (controller retries with backoff), plus watchdogs that detect stuck RFCOMM links so the receiver returns to listening."
 }
