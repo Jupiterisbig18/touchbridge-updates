@@ -51,6 +51,14 @@
     <string name="controller_status_reconnecting_in">Connection lost. Reconnecting in %1$ds…</string>
     <string name="controller_status_connected">Connected to %1$s</string>
     <string name="controller_status_error">Connection failed: %1$s</string>
+    <string name="controller_battery_waiting">Receiver battery: waiting…</string>
+    <string name="controller_battery_receiver">Receiver battery: %1$d%%</string>
+    <string name="controller_battery_used">used %1$d%% since connect (%2$s)</string>
+    <string name="controller_battery_gained">gained %1$d%% since connect (%2$s)</string>
+    <string name="controller_battery_charging">charging</string>
+    <string name="controller_battery_mah">~%1$d mAh used</string>
+    <string name="controller_fullscreen">Full screen</string>
+    <string name="controller_exit_fullscreen">Exit</string>
     <string name="controller_no_devices">No paired phones. Pair the receiver in Bluetooth settings first.</string>
     <string name="controller_hint">Drag to move the cursor. Tap to click. Two fingers scroll. Long-press for a long press.</string>
     <string name="controller_box_size">Outline box size</string>
