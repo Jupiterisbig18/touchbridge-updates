@@ -42,6 +42,9 @@ public class ReceiverService extends Service {
     private boolean started;
     private boolean foregroundStarted;
     private long rescueCooldownUntil;
+    /** Protocol version the connected client negotiated in HELLO (0 = unknown/old). */
+    private volatile int clientProtocolVersion;
+    private volatile long lastBatterySentMs;
 
     public static final class Status {
         public boolean running;
@@ -399,7 +402,7 @@ public class ReceiverService extends Service {
         ReceiverAccessibilityService accessibility = ReceiverAccessibilityService.get();
         switch (command) {
             case Protocol.CMD_HELLO:
-                in.readInt();
+                clientProtocolVersion = in.readInt();
                 out.writeByte(Protocol.CMD_WELCOME);
                 out.writeInt(Protocol.VERSION);
                 out.writeInt(getResources().getDisplayMetrics().widthPixels);
@@ -407,6 +410,9 @@ public class ReceiverService extends Service {
                 out.writeUTF(Build.MODEL == null ? "Android" : Build.MODEL);
                 out.writeByte(Protocol.CMD_RESCUE_PIN);
                 out.writeUTF(Prefs.getRescuePin(this));
+                if (clientProtocolVersion >= 2) {
+                    writeBattery(out);
+                }
                 break;
             case Protocol.CMD_MOVE:
                 float dx = in.readFloat();
@@ -495,10 +501,24 @@ public class ReceiverService extends Service {
                 long timestamp = in.readLong();
                 out.writeByte(Protocol.CMD_PONG);
                 out.writeLong(timestamp);
+                if (clientProtocolVersion >= 2
+                        && System.currentTimeMillis() - lastBatterySentMs >= 30000L) {
+                    writeBattery(out);
+                }
                 break;
             default:
                 break;
         }
+    }
+
+    private void writeBattery(DataOutputStream out) throws IOException {
+        BatteryReader.Info info = BatteryReader.read(this);
+        out.writeByte(Protocol.CMD_BATTERY);
+        out.writeInt(info.percent);
+        out.writeInt(info.plugged);
+        out.writeInt(info.voltageMv);
+        out.writeLong(info.energyNwh);
+        lastBatterySentMs = System.currentTimeMillis();
     }
 
     private static int globalActionFor(int key) {
