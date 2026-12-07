@@ -31,6 +31,35 @@ public class ControllerActivity extends android.app.Activity {
     private ArrayAdapter<String> deviceAdapter;
     private Spinner deviceSpinner;
     private TextView statusText;
+    private TextView batteryText;
+    private TextView outlineBatteryText;
+    private View controllerHeader;
+    private View connectCard;
+    private View modeRow;
+    private View outlineNavBar;
+    private View bottomNavRow;
+    private View bottomActionRow;
+    private Button fullscreenButton;
+    private android.view.View controllerRoot;
+    private int rootPaddingLeft;
+    private int rootPaddingTop;
+    private int rootPaddingRight;
+    private int rootPaddingBottom;
+    private boolean outlineFullscreen;
+    private long connectedAtElapsedMs;
+    private int batteryBaselinePercent = -1;
+    private long batteryBaselineEnergy = Long.MIN_VALUE;
+    private int batteryPercent = -1;
+    private int batteryPlugged;
+    private int batteryVoltageMv;
+    private long batteryEnergy = Long.MIN_VALUE;
+    private final Runnable batteryTicker = new Runnable() {
+        @Override
+        public void run() {
+            updateBatteryLabel();
+            mainHandler.postDelayed(this, 15000L);
+        }
+    };
     private Button connectButton;
     private TouchpadView touchpad;
     private DeviceOutlineView outlineView;
@@ -57,6 +86,22 @@ public class ControllerActivity extends android.app.Activity {
 
         deviceSpinner = findViewById(R.id.deviceSpinner);
         statusText = findViewById(R.id.controllerStatus);
+        batteryText = findViewById(R.id.controllerBattery);
+        outlineBatteryText = findViewById(R.id.outlineBattery);
+        controllerHeader = findViewById(R.id.controllerHeader);
+        connectCard = findViewById(R.id.connectCard);
+        modeRow = findViewById(R.id.modeRow);
+        outlineNavBar = findViewById(R.id.outlineNavBar);
+        bottomNavRow = findViewById(R.id.bottomNavRow);
+        bottomActionRow = findViewById(R.id.bottomActionRow);
+        fullscreenButton = findViewById(R.id.buttonFullscreenOutline);
+        controllerRoot = findViewById(R.id.controllerRoot);
+        if (controllerRoot != null) {
+            rootPaddingLeft = controllerRoot.getPaddingLeft();
+            rootPaddingTop = controllerRoot.getPaddingTop();
+            rootPaddingRight = controllerRoot.getPaddingRight();
+            rootPaddingBottom = controllerRoot.getPaddingBottom();
+        }
         connectButton = findViewById(R.id.buttonConnect);
         touchpad = findViewById(R.id.touchpad);
         outlineView = findViewById(R.id.outlineView);
@@ -71,6 +116,15 @@ public class ControllerActivity extends android.app.Activity {
         updatePatternPresetLabels();
         findViewById(R.id.buttonModeToggle).setOnClickListener(
                 v -> setMode((mode + 1) % 3));
+        fullscreenButton.setOnClickListener(v -> setOutlineFullscreen(true));
+        findViewById(R.id.buttonOutlineBack).setOnClickListener(
+                v -> sendKey(Protocol.KEY_BACK));
+        findViewById(R.id.buttonOutlineHome).setOnClickListener(
+                v -> sendKey(Protocol.KEY_HOME));
+        findViewById(R.id.buttonOutlineRecents).setOnClickListener(
+                v -> sendKey(Protocol.KEY_RECENTS));
+        findViewById(R.id.buttonOutlineExitFullscreen).setOnClickListener(
+                v -> setOutlineFullscreen(false));
         setMode(mode);
         outlineView.setListener(new DeviceOutlineView.Listener() {
             @Override
@@ -357,6 +411,19 @@ public class ControllerActivity extends android.app.Activity {
                         return;
                     }
                     reconnectAttempts = 0;
+                    connectedAtElapsedMs = android.os.SystemClock.elapsedRealtime();
+                    batteryBaselinePercent = -1;
+                    batteryBaselineEnergy = Long.MIN_VALUE;
+                    batteryPercent = -1;
+                    batteryEnergy = Long.MIN_VALUE;
+                    batteryPlugged = 0;
+                    batteryVoltageMv = 0;
+                    batteryText.setVisibility(View.VISIBLE);
+                    batteryText.setText(R.string.controller_battery_waiting);
+                    outlineBatteryText.setVisibility(View.VISIBLE);
+                    outlineBatteryText.setText(R.string.controller_battery_waiting);
+                    mainHandler.removeCallbacks(batteryTicker);
+                    mainHandler.postDelayed(batteryTicker, 15000L);
                     statusText.setText(getString(R.string.controller_status_connected, deviceName));
                     statusText.setTextColor(getColor(R.color.success));
                     connectButton.setText(R.string.controller_disconnect);
@@ -420,17 +487,40 @@ public class ControllerActivity extends android.app.Activity {
             public void onRescuePin(String pin) {
                 Prefs.setRemoteRescuePin(ControllerActivity.this, pin);
             }
+
+            @Override
+            public void onBattery(int percent, int plugged, int voltageMv, long energyNwh) {
+                runOnUiThread(() -> {
+                    if (token != connectionToken) {
+                        return;
+                    }
+                    batteryPercent = percent;
+                    batteryPlugged = plugged;
+                    batteryVoltageMv = voltageMv;
+                    batteryEnergy = energyNwh;
+                    if (batteryBaselinePercent < 0) {
+                        batteryBaselinePercent = percent;
+                        batteryBaselineEnergy = energyNwh;
+                    }
+                    updateBatteryLabel();
+                });
+            }
         });
         client.connect();
     }
 
     private void setMode(int newMode) {
+        if (newMode == MODE_TOUCHPAD && outlineFullscreen) {
+            setOutlineFullscreen(false);
+        }
         mode = newMode;
         Button toggle = findViewById(R.id.buttonModeToggle);
         touchpad.setVisibility(mode == MODE_TOUCHPAD ? ViewGroup.VISIBLE : ViewGroup.GONE);
         outlineView.setVisibility(mode == MODE_TOUCHPAD ? ViewGroup.GONE : ViewGroup.VISIBLE);
         outlineView.setPatternMode(mode == MODE_PATTERN);
-        patternPresetRow.setVisibility(mode == MODE_PATTERN ? ViewGroup.VISIBLE : ViewGroup.GONE);
+        patternPresetRow.setVisibility(mode == MODE_PATTERN && !outlineFullscreen
+                ? ViewGroup.VISIBLE : ViewGroup.GONE);
+        fullscreenButton.setVisibility(mode == MODE_TOUCHPAD ? ViewGroup.GONE : ViewGroup.VISIBLE);
         if (mode == MODE_TOUCHPAD) {
             toggle.setText(R.string.controller_touchpad_mode);
             hintText.setText(R.string.controller_hint);
@@ -522,11 +612,122 @@ public class ControllerActivity extends android.app.Activity {
                 Prefs.getPatternPresetY(this, 2) * 100f));
     }
 
+    private void setOutlineFullscreen(boolean enabled) {
+        if (enabled && mode == MODE_TOUCHPAD) {
+            return;
+        }
+        outlineFullscreen = enabled;
+        outlineView.setFullScreen(enabled);
+        outlineNavBar.setVisibility(enabled ? ViewGroup.VISIBLE : ViewGroup.GONE);
+        int chrome = enabled ? ViewGroup.GONE : ViewGroup.VISIBLE;
+        controllerHeader.setVisibility(chrome);
+        connectCard.setVisibility(chrome);
+        modeRow.setVisibility(chrome);
+        bottomNavRow.setVisibility(chrome);
+        bottomActionRow.setVisibility(chrome);
+        patternPresetRow.setVisibility(enabled ? ViewGroup.GONE
+                : (mode == MODE_PATTERN ? ViewGroup.VISIBLE : ViewGroup.GONE));
+        if (controllerRoot != null) {
+            if (enabled) {
+                controllerRoot.setPadding(0, 0, 0, 0);
+            } else {
+                controllerRoot.setPadding(rootPaddingLeft, rootPaddingTop,
+                        rootPaddingRight, rootPaddingBottom);
+            }
+        }
+        View frame = findViewById(R.id.outlineFrame);
+        if (frame != null) {
+            frame.setLayoutParams(new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            android.view.WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                if (enabled) {
+                    controller.hide(android.view.WindowInsets.Type.statusBars()
+                            | android.view.WindowInsets.Type.navigationBars());
+                    controller.setSystemBarsBehavior(
+                            android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                } else {
+                    controller.show(android.view.WindowInsets.Type.statusBars()
+                            | android.view.WindowInsets.Type.navigationBars());
+                }
+            }
+        }
+        updateBatteryLabel();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (outlineFullscreen) {
+            setOutlineFullscreen(false);
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    private void resetBatteryTracking() {
+        mainHandler.removeCallbacks(batteryTicker);
+        connectedAtElapsedMs = 0L;
+        batteryBaselinePercent = -1;
+        batteryBaselineEnergy = Long.MIN_VALUE;
+        batteryPercent = -1;
+        batteryEnergy = Long.MIN_VALUE;
+        batteryPlugged = 0;
+        batteryVoltageMv = 0;
+        batteryText.setVisibility(View.GONE);
+        outlineBatteryText.setVisibility(View.GONE);
+    }
+
+    private void updateBatteryLabel() {
+        if (connectedAtElapsedMs <= 0L) {
+            return;
+        }
+        String label;
+        if (batteryPercent < 0 || batteryPercent > 100 || batteryBaselinePercent < 0) {
+            label = getString(R.string.controller_battery_waiting);
+        } else {
+            String duration = formatDuration(
+                    android.os.SystemClock.elapsedRealtime() - connectedAtElapsedMs);
+            int used = batteryBaselinePercent - batteryPercent;
+            String delta = used >= 0
+                    ? getString(R.string.controller_battery_used, used, duration)
+                    : getString(R.string.controller_battery_gained, -used, duration);
+            label = getString(R.string.controller_battery_receiver, batteryPercent)
+                    + " · " + delta;
+            if (batteryPlugged != 0) {
+                label += " · " + getString(R.string.controller_battery_charging);
+            } else if (batteryBaselineEnergy != Long.MIN_VALUE
+                    && batteryEnergy != Long.MIN_VALUE
+                    && batteryEnergy > batteryBaselineEnergy
+                    && batteryVoltageMv > 0) {
+                double mah = (batteryEnergy - batteryBaselineEnergy) / 1_000_000.0
+                        / (batteryVoltageMv / 1000.0);
+                if (mah >= 1.0 && mah < 100000.0) {
+                    label += " · " + getString(R.string.controller_battery_mah, Math.round(mah));
+                }
+            }
+        }
+        batteryText.setText(label);
+        outlineBatteryText.setText(label);
+    }
+
+    private static String formatDuration(long elapsedMs) {
+        long totalMinutes = Math.max(0L, elapsedMs / 60000L);
+        long hours = totalMinutes / 60L;
+        long minutes = totalMinutes % 60L;
+        if (hours > 0) {
+            return String.format(java.util.Locale.US, "%dh %02dm", hours, minutes);
+        }
+        return String.format(java.util.Locale.US, "%dm", minutes);
+    }
+
     private void resetConnection(String message) {
         resetConnection(message, false);
     }
 
     private void resetConnection(String message, boolean allowReconnect) {
+        resetBatteryTracking();
         touchpad.setConnected(false);
         outlineView.setConnected(false);
         connectButton.setText(R.string.controller_connect);
@@ -547,6 +748,7 @@ public class ControllerActivity extends android.app.Activity {
 
     private void disconnect() {
         userDisconnected = true;
+        resetBatteryTracking();
         cancelReconnect();
         connectionToken++;
         if (client != null) {
