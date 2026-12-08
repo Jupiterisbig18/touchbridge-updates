@@ -204,6 +204,17 @@
             android:textColor="@color/text_primary"
             android:textSize="14sp" />
 
+        <Button
+            android:id="@+id/buttonDiagnostics"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="10dp"
+            android:backgroundTint="@color/surface_alt"
+            android:text="@string/diagnostics_button"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
