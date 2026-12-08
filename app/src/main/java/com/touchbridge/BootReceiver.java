@@ -10,7 +10,10 @@ public class BootReceiver extends BroadcastReceiver {
         if (intent == null || intent.getAction() == null) {
             return;
         }
+        DiagLog.init(context);
         String action = intent.getAction();
+        DiagLog.log(context, "RECEIVER", "BootReceiver " + action,
+                "receiverEnabled=" + Prefs.isReceiverEnabled(context));
         boolean shouldStart = Intent.ACTION_BOOT_COMPLETED.equals(action)
                 || Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(action)
                 || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
