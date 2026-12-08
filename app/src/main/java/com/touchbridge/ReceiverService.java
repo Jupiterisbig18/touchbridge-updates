@@ -45,6 +45,7 @@ public class ReceiverService extends Service {
     /** Protocol version the connected client negotiated in HELLO (0 = unknown/old). */
     private volatile int clientProtocolVersion;
     private volatile long lastBatterySentMs;
+    private android.content.BroadcastReceiver systemReceiver;
 
     public static final class Status {
         public boolean running;
@@ -133,13 +134,72 @@ public class ReceiverService extends Service {
     public void onCreate() {
         super.onCreate();
         instance = this;
+        DiagLog.init(this);
+        DiagLog.log(this, "RECEIVER", "service onCreate (process start)",
+                "ignoringBatteryOpt=" + isIgnoringBatteryOptimizations()
+                        + " receiverEnabled=" + Prefs.isReceiverEnabled(this));
+        registerSystemReceiver();
         createNotificationChannel();
         updateStatus(s -> s.running = true);
+    }
+
+    private boolean isIgnoringBatteryOptimizations() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private void registerSystemReceiver() {
+        try {
+            android.content.IntentFilter filter = new android.content.IntentFilter();
+            filter.addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED);
+            filter.addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED);
+            filter.addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED);
+            filter.addAction(Intent.ACTION_SCREEN_OFF);
+            filter.addAction(Intent.ACTION_SCREEN_ON);
+            systemReceiver = new android.content.BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    if (intent == null || intent.getAction() == null) {
+                        return;
+                    }
+                    String detail = "";
+                    if (android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED.equals(intent.getAction())) {
+                        int state = intent.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, -1);
+                        int prev = intent.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_PREVIOUS_STATE, -1);
+                        detail = "btState " + prev + "->" + state
+                                + " (10=off 11=turning_on 12=on 13=turning_off)";
+                    } else if (intent.getAction().contains("ACL")) {
+                        detail = String.valueOf(intent.getParcelableExtra(
+                                android.bluetooth.BluetoothDevice.EXTRA_DEVICE));
+                    }
+                    DiagLog.log(context, "RECEIVER", "broadcast " + intent.getAction(), detail);
+                }
+            };
+            registerReceiver(systemReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void unregisterSystemReceiver() {
+        try {
+            if (systemReceiver != null) {
+                unregisterReceiver(systemReceiver);
+                systemReceiver = null;
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? ACTION_START : intent.getAction();
+        DiagLog.log(this, "RECEIVER", "service onStartCommand action=" + action,
+                "connected=" + getStatus().connected + " listening=" + getStatus().listening
+                        + " ignoringBatteryOpt=" + isIgnoringBatteryOptimizations());
         if (ACTION_STOP.equals(action)) {
             Prefs.setReceiverEnabled(this, false);
             cancelKeepalive();
@@ -163,6 +223,9 @@ public class ReceiverService extends Service {
         } else if (ACTION_REFRESH.equals(action) || ACTION_SYNC.equals(action)) {
             refreshSoundRescue();
         } else if (ACTION_KEEPALIVE.equals(action)) {
+            DiagLog.log(this, "RECEIVER", "keepalive alarm fired",
+                    "connected=" + getStatus().connected + " listening=" + getStatus().listening
+                            + " ignoringBatteryOpt=" + isIgnoringBatteryOptimizations());
             // Wake-up ping from AlarmManager: keep the service alive and make sure
             // the Bluetooth server is listening (Realme power saving may have
             // paused/killed background work).
@@ -180,6 +243,8 @@ public class ReceiverService extends Service {
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
+        DiagLog.log(this, "RECEIVER", "onTaskRemoved (task swiped/killed)",
+                "receiverEnabled=" + Prefs.isReceiverEnabled(this));
         // ColorOS/Realme can swipe-kill the task; if the user didn't stop the
         // receiver, ask the system to restart it.
         if (Prefs.isReceiverEnabled(this)) {
@@ -252,6 +317,10 @@ public class ReceiverService extends Service {
     @Override
     public void onDestroy() {
         boolean shouldRestart = Prefs.isReceiverEnabled(this);
+        DiagLog.log(this, "RECEIVER", "service onDestroy",
+                "shouldRestart(alarm)=" + shouldRestart
+                        + " ignoringBatteryOpt=" + isIgnoringBatteryOptimizations());
+        unregisterSystemReceiver();
         mainHandler.removeCallbacks(soundRecheck);
         stopSoundRescue();
         releaseSoundWakeLock();
@@ -321,9 +390,10 @@ public class ReceiverService extends Service {
         if (server != null) {
             return;
         }
-        server = new BluetoothServer(new BluetoothServer.Listener() {
+        server = new BluetoothServer(this, new BluetoothServer.Listener() {
             @Override
             public void onListening() {
+                DiagLog.log(ReceiverService.this, "RECEIVER", "server onListening", "");
                 updateStatus(s -> {
                     s.running = true;
                     s.listening = true;
@@ -337,6 +407,10 @@ public class ReceiverService extends Service {
 
             @Override
             public void onConnected(BluetoothDevice device) {
+                DiagLog.log(ReceiverService.this, "RECEIVER", "server onConnected",
+                        String.valueOf(device));
+                clientProtocolVersion = 0;
+                lastBatterySentMs = 0L;
                 updateStatus(s -> {
                     s.running = true;
                     s.listening = false;
@@ -354,6 +428,8 @@ public class ReceiverService extends Service {
 
             @Override
             public void onDisconnected() {
+                DiagLog.log(ReceiverService.this, "RECEIVER", "server onDisconnected",
+                        "clientProtocol=" + clientProtocolVersion);
                 updateStatus(s -> {
                     s.connected = false;
                     s.clientName = "";
