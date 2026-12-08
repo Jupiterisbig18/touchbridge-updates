@@ -7,9 +7,28 @@ versions, so this fingerprint identifies builds made by this project.
 Verify a download yourself:
 
 ```bash
-apksigner verify --print-certs TouchBridge-2.21.apk
-sha256sum TouchBridge-2.21.apk
+apksigner verify --print-certs TouchBridge-2.22.apk
+sha256sum TouchBridge-2.22.apk
 ```
+
+## 2.22 (versionCode 33)
+
+| Field | Value |
+|---|---|
+| APK | `TouchBridge-2.22.apk` |
+| SHA-256 | `6d6669ffa8f852c3ce4ded0e9799131bb68f246d6f3c863821f3bf8620d3157c` |
+| Signer DN | `CN=TouchBridge, OU=Personal, O=TouchBridge, L=Local, ST=Local, C=IN` |
+| Certificate SHA-256 | `b79448eaf869c8d00ef691b5a9ca9818d65234ac5b0db15e100d744137d6bd7b` |
+
+Changes: diagnostics Upload now goes to a **fixed drop** (ntfy topic
+`touchbridge-diag-7f3k9q2x8w`) baked into the app as the primary path. The log
+tail (24k chars, MACs redacted) is sent in sequenced chunks
+(`TBDIAG role=… session=… part=i/N`); it can be read back from
+`https://ntfy.sh/touchbridge-diag-7f3k9q2x8w/json?since=<window>&poll=1`
+(messages kept ~12 h). No account, no login, and no random link for the user
+to copy — upload on each phone, then say "check the log". If the fixed drop
+is unreachable, the app falls back to anonymous file hosts (Litterbox →
+tmpfiles.org → 0x0.st) and shows a link as before.
 
 ## 2.21 (versionCode 32)
 
