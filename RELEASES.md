@@ -7,9 +7,25 @@ versions, so this fingerprint identifies builds made by this project.
 Verify a download yourself:
 
 ```bash
-apksigner verify --print-certs TouchBridge-2.20.apk
-sha256sum TouchBridge-2.20.apk
+apksigner verify --print-certs TouchBridge-2.21.apk
+sha256sum TouchBridge-2.21.apk
 ```
+
+## 2.21 (versionCode 32)
+
+| Field | Value |
+|---|---|
+| APK | `TouchBridge-2.21.apk` |
+| SHA-256 | `aaf6203cc08aa4e50713d6241eb4ea7a9127cab5621c31c88aa64ec55f895d30` |
+| Signer DN | `CN=TouchBridge, OU=Personal, O=TouchBridge, L=Local, ST=Local, C=IN` |
+| Certificate SHA-256 | `b79448eaf869c8d00ef691b5a9ca9818d65234ac5b0db15e100d744137d6bd7b` |
+
+Changes: the diagnostics viewer gains a direct **Upload** button. It uploads
+the log from inside the app to an anonymous temporary file host (Litterbox,
+then tmpfiles.org, then 0x0.st — no account, no login on the phone), shows a
+progress dialog, and returns a shareable link (Open / Copy link). Bluetooth
+MAC addresses are redacted before upload or share. The GitHub issue button
+remains as a fallback.
 
 ## 2.20 (versionCode 31)
 
