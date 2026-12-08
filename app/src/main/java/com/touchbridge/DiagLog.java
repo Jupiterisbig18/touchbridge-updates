@@ -5,16 +5,26 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.os.SystemClock;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.net.Uri;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.net.URLEncoder;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -191,8 +201,13 @@ public final class DiagLog {
             dialog.dismiss();
             share(activity);
         });
-        Button uploadButton = dialogButton(activity, R.string.diagnostics_upload_github);
+        Button uploadButton = dialogButton(activity, R.string.diagnostics_upload);
         uploadButton.setOnClickListener(v -> {
+            dialog.dismiss();
+            uploadAnonymous(activity);
+        });
+        Button githubButton = dialogButton(activity, R.string.diagnostics_upload_github);
+        githubButton.setOnClickListener(v -> {
             dialog.dismiss();
             uploadToGitHub(activity);
         });
@@ -210,6 +225,7 @@ public final class DiagLog {
 
         buttons.addView(shareButton, weightParams());
         buttons.addView(uploadButton, weightParams());
+        buttons.addView(githubButton, weightParams());
         buttons.addView(clearButton, weightParams());
         buttons.addView(closeButton, weightParams());
         root.addView(buttons, new LinearLayout.LayoutParams(
@@ -241,8 +257,19 @@ public final class DiagLog {
         return params;
     }
 
+    private static final Pattern MAC_PATTERN =
+            Pattern.compile("(?i)\\b(?:[0-9a-f]{2}:){5}[0-9a-f]{2}\\b");
+
+    /** Redacts Bluetooth MAC addresses before a log leaves the phone. */
+    static String redactMacs(String text) {
+        if (text == null) {
+            return "";
+        }
+        return MAC_PATTERN.matcher(text).replaceAll("[BT-MAC]");
+    }
+
     private static void share(Activity activity) {
-        String text = readAll(activity);
+        String text = redactMacs(readAll(activity));
         Intent intent = new Intent(Intent.ACTION_SEND);
         intent.setType("text/plain");
         intent.putExtra(Intent.EXTRA_SUBJECT, "TouchBridge diagnostics");
@@ -262,7 +289,7 @@ public final class DiagLog {
         try {
             String role = activity instanceof ControllerActivity ? "controller"
                     : activity instanceof ReceiverActivity ? "receiver" : "app";
-            String text = readAll(activity);
+            String text = redactMacs(readAll(activity));
             if (text.length() > 6000) {
                 text = text.substring(text.length() - 6000);
             }
@@ -286,5 +313,186 @@ public final class DiagLog {
             Toast.makeText(activity, R.string.diagnostics_upload_failed,
                     Toast.LENGTH_LONG).show();
         }
+    }
+
+    /**
+     * Uploads the log directly from the app to an anonymous file host — no
+     * account or login on the phone. Tries Litterbox (Catbox temporary
+     * uploads, 1 week), then tmpfiles.org, then 0x0.st. Bluetooth MACs are
+     * redacted before anything leaves the phone.
+     */
+    private static void uploadAnonymous(Activity activity) {
+        String role = activity instanceof ControllerActivity ? "controller"
+                : activity instanceof ReceiverActivity ? "receiver" : "app";
+        String raw = redactMacs(readAll(activity));
+        if (raw.isEmpty()) {
+            Toast.makeText(activity, R.string.diagnostics_empty, Toast.LENGTH_LONG).show();
+            return;
+        }
+        String header = "TouchBridge diagnostics (" + role + ")\n"
+                + "App: " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")\n"
+                + "Device: " + android.os.Build.MODEL
+                + " · Android " + android.os.Build.VERSION.RELEASE
+                + " (API " + android.os.Build.VERSION.SDK_INT + ")\n\n";
+        byte[] payload = (header + raw).getBytes(StandardCharsets.UTF_8);
+        String filename = "touchbridge-diagnostics-" + role + ".log";
+
+        LinearLayout progressRoot = new LinearLayout(activity);
+        progressRoot.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(24f * activity.getResources().getDisplayMetrics().density);
+        progressRoot.setPadding(pad, pad, pad, pad);
+        progressRoot.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        ProgressBar progressBar = new ProgressBar(activity);
+        progressRoot.addView(progressBar);
+        TextView progressText = new TextView(activity);
+        progressText.setText(R.string.diagnostics_uploading);
+        progressText.setPadding(0, pad / 2, 0, 0);
+        progressRoot.addView(progressText);
+        AlertDialog progress = new AlertDialog.Builder(activity)
+                .setTitle(R.string.diagnostics_upload)
+                .setView(progressRoot)
+                .setCancelable(false)
+                .create();
+        progress.show();
+
+        log(activity, "DIAG", "anonymous upload started", "role=" + role
+                + " bytes=" + payload.length);
+
+        Thread thread = new Thread(() -> {
+            String url = null;
+            String error = null;
+            // {url, file field, reqtype (nullable), time (nullable)}
+            String[][] endpoints = {
+                    {"https://litterbox.catbox.moe/resources/internals/api.php",
+                            "fileToUpload", "fileupload", "1week"},
+                    {"https://tmpfiles.org/api/v1/upload", "file", null, null},
+                    {"https://0x0.st", "file", null, null},
+            };
+            for (String[] endpoint : endpoints) {
+                try {
+                    String response = postMultipart(endpoint[0], endpoint[1],
+                            endpoint[2], endpoint[3], filename, payload);
+                    url = extractUploadUrl(endpoint[0], response);
+                    if (url != null) {
+                        break;
+                    }
+                    error = "no URL in response from " + endpoint[0];
+                } catch (Exception failure) {
+                    error = failure.getMessage();
+                }
+            }
+            String resultUrl = url;
+            String resultError = error;
+            activity.runOnUiThread(() -> {
+                try {
+                    progress.dismiss();
+                } catch (Throwable ignored) {
+                }
+                if (activity.isFinishing() || activity.isDestroyed()) {
+                    return;
+                }
+                if (resultUrl != null) {
+                    log(activity, "DIAG", "anonymous upload OK", resultUrl);
+                    showUploadResult(activity, resultUrl);
+                } else {
+                    log(activity, "DIAG", "anonymous upload FAILED", String.valueOf(resultError));
+                    Toast.makeText(activity, R.string.diagnostics_upload_failed_all,
+                            Toast.LENGTH_LONG).show();
+                }
+            });
+        }, "TouchBridge-DiagUpload");
+        thread.start();
+    }
+
+    private static String extractUploadUrl(String endpoint, String response) {
+        if (response == null) {
+            return null;
+        }
+        String body = response.trim();
+        if (endpoint.contains("tmpfiles.org")) {
+            Matcher matcher = Pattern.compile("\"url\"\\s*:\\s*\"(https://[^\"]+)\"")
+                    .matcher(body);
+            return matcher.find() ? matcher.group(1) : null;
+        }
+        return body.startsWith("http") ? body.split("\\s+")[0] : null;
+    }
+
+    private static String postMultipart(String url, String field, String reqtype,
+                                        String time, String filename,
+                                        byte[] payload) throws Exception {
+        String boundary = "TouchBridgeBoundary" + System.currentTimeMillis();
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        connection.setRequestMethod("POST");
+        connection.setConnectTimeout(20000);
+        connection.setReadTimeout(60000);
+        connection.setDoOutput(true);
+        connection.setRequestProperty("Content-Type",
+                "multipart/form-data; boundary=" + boundary);
+        connection.setRequestProperty("Accept", "text/plain, application/json");
+        try (OutputStream out = connection.getOutputStream()) {
+            ByteArrayOutputStream head = new ByteArrayOutputStream();
+            if (reqtype != null) {
+                head.write(("--" + boundary + "\r\n"
+                        + "Content-Disposition: form-data; name=\"reqtype\"\r\n\r\n"
+                        + reqtype + "\r\n").getBytes(StandardCharsets.UTF_8));
+            }
+            if (time != null) {
+                head.write(("--" + boundary + "\r\n"
+                        + "Content-Disposition: form-data; name=\"time\"\r\n\r\n"
+                        + time + "\r\n").getBytes(StandardCharsets.UTF_8));
+            }
+            head.write(("--" + boundary + "\r\n").getBytes(StandardCharsets.UTF_8));
+            head.write(("Content-Disposition: form-data; name=\"" + field
+                    + "\"; filename=\"" + filename + "\"\r\n").getBytes(StandardCharsets.UTF_8));
+            head.write("Content-Type: text/plain; charset=utf-8\r\n\r\n"
+                    .getBytes(StandardCharsets.UTF_8));
+            out.write(head.toByteArray());
+            out.write(payload);
+            out.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        }
+        int code = connection.getResponseCode();
+        InputStream stream = code >= 200 && code < 300
+                ? connection.getInputStream() : connection.getErrorStream();
+        String body = "";
+        if (stream != null) {
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            byte[] chunk = new byte[4096];
+            int read;
+            try (InputStream in = stream) {
+                while ((read = in.read(chunk)) >= 0) {
+                    buffer.write(chunk, 0, read);
+                }
+            }
+            body = buffer.toString(StandardCharsets.UTF_8.name());
+        }
+        connection.disconnect();
+        if (code < 200 || code >= 300) {
+            throw new IOException("HTTP " + code + " from " + url + ": "
+                    + body.trim().substring(0, Math.min(160, body.trim().length())));
+        }
+        return body;
+    }
+
+    private static void showUploadResult(Activity activity, String url) {
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.diagnostics_uploaded_title)
+                .setMessage(url)
+                .setPositiveButton(R.string.diagnostics_open_link, (dialog, which) -> {
+                    try {
+                        activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                    } catch (Throwable ignored) {
+                    }
+                })
+                .setNeutralButton(R.string.diagnostics_copy_link, (dialog, which) -> {
+                    ClipboardManager clipboard = (ClipboardManager)
+                            activity.getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (clipboard != null) {
+                        clipboard.setPrimaryClip(ClipData.newPlainText("diagnostics link", url));
+                        Toast.makeText(activity, R.string.diagnostics_link_copied,
+                                Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton(R.string.close, null)
+                .show();
     }
 }
