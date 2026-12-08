@@ -1,6 +1,6 @@
 {
-  "versionCode": 31,
-  "versionName": "2.20",
-  "apkUrl": "https://raw.githubusercontent.com/Jupiterisbig18/touchbridge-updates/main/TouchBridge-2.20.apk",
-  "notes": "Disconnect diagnostics: both sides now log link drops (who closed, EOF/timeout/watchdog, Bluetooth/screen/battery events). Open the log on each phone and Upload to GitHub to send it."
+  "versionCode": 32,
+  "versionName": "2.21",
+  "apkUrl": "https://raw.githubusercontent.com/Jupiterisbig18/touchbridge-updates/main/TouchBridge-2.21.apk",
+  "notes": "Diagnostics Upload button now uploads directly from the app (no GitHub account/login): anonymous temporary host, Bluetooth MACs redacted, gives you a link to share. GitHub button kept as fallback."
 }
