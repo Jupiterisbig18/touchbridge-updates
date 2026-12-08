@@ -1,0 +1,1 @@
+Diagnostics can now be uploaded directly from the app (no GitHub account needed) with Bluetooth MACs redacted; returns a shareable link.
