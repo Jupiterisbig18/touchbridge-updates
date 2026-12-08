@@ -316,11 +316,17 @@ public final class DiagLog {
     }
 
     /**
-     * Uploads the log directly from the app to an anonymous file host — no
-     * account or login on the phone. Tries Litterbox (Catbox temporary
-     * uploads, 1 week), then tmpfiles.org, then 0x0.st. Bluetooth MACs are
-     * redacted before anything leaves the phone.
+     * Fixed diagnostics drop: an ntfy topic baked into the app. Anyone who
+     * knows the topic can fetch recent uploads from
+     * https://ntfy.sh/<topic>/json?since=...&poll=1 — no account on either
+     * side, and no random link to copy. Messages are kept ~12 h by the
+     * public ntfy server. If that fails, falls back to anonymous file hosts
+     * (Litterbox → tmpfiles.org → 0x0.st) which return a link. Bluetooth
+     * MACs are redacted before anything leaves the phone either way.
      */
+    private static final String FIXED_DROP_TOPIC = "touchbridge-diag-7f3k9q2x8w";
+    private static final int FIXED_DROP_TAIL_CHARS = 24000;
+    private static final int FIXED_CHUNK_BYTES = 2500;
     private static void uploadAnonymous(Activity activity) {
         String role = activity instanceof ControllerActivity ? "controller"
                 : activity instanceof ReceiverActivity ? "receiver" : "app";
@@ -359,6 +365,34 @@ public final class DiagLog {
                 + " bytes=" + payload.length);
 
         Thread thread = new Thread(() -> {
+            // 1) Fixed drop first: no link to copy, the assistant polls the topic.
+            int fixedChunks = 0;
+            String fixedError = null;
+            try {
+                fixedChunks = uploadToFixedDrop(role, header, raw);
+            } catch (Exception failure) {
+                fixedError = failure.getMessage();
+            }
+            if (fixedChunks > 0) {
+                int sent = fixedChunks;
+                activity.runOnUiThread(() -> {
+                    try {
+                        progress.dismiss();
+                    } catch (Throwable ignored) {
+                    }
+                    if (activity.isFinishing() || activity.isDestroyed()) {
+                        return;
+                    }
+                    log(activity, "DIAG", "fixed-drop upload OK",
+                            "topic=" + FIXED_DROP_TOPIC + " chunks=" + sent);
+                    showFixedDropResult(activity, sent);
+                });
+                return;
+            }
+            log(activity, "DIAG", "fixed-drop upload failed, trying file hosts",
+                    String.valueOf(fixedError));
+
+            // 2) Fallback: anonymous file hosts return a link to copy.
             String url = null;
             String error = null;
             // {url, file field, reqtype (nullable), time (nullable)}
@@ -402,6 +436,110 @@ public final class DiagLog {
             });
         }, "TouchBridge-DiagUpload");
         thread.start();
+    }
+
+    /**
+     * Publishes the log tail to the fixed ntfy topic in sequenced chunks.
+     * Returns the number of chunks sent; throws on the first failure so the
+     * caller can fall back to file hosts.
+     */
+    private static int uploadToFixedDrop(String role, String header, String rawText)
+            throws Exception {
+        String tail = rawText.length() > FIXED_DROP_TAIL_CHARS
+                ? rawText.substring(rawText.length() - FIXED_DROP_TAIL_CHARS)
+                : rawText;
+        String text = header + tail;
+        long session = System.currentTimeMillis() / 1000L;
+        java.util.List<String> chunks = chunkText(text, FIXED_CHUNK_BYTES);
+        for (int i = 0; i < chunks.size(); i++) {
+            String message = "TBDIAG role=" + role + " session=" + session
+                    + " part=" + (i + 1) + "/" + chunks.size() + "\n" + chunks.get(i);
+            postNtfyChunk(message);
+            if (i + 1 < chunks.size()) {
+                try {
+                    Thread.sleep(120L);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw interrupted;
+                }
+            }
+        }
+        return chunks.size();
+    }
+
+    /** Splits text into chunks of at most maxBytes UTF-8 bytes (never splits a code point). */
+    static java.util.List<String> chunkText(String text, int maxBytes) {
+        java.util.List<String> chunks = new java.util.ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        int currentBytes = 0;
+        int index = 0;
+        while (index < text.length()) {
+            int codePoint = text.codePointAt(index);
+            int chrCount = Character.charCount(codePoint);
+            int chrBytes = text.substring(index, index + chrCount)
+                    .getBytes(StandardCharsets.UTF_8).length;
+            if (currentBytes > 0 && currentBytes + chrBytes > maxBytes) {
+                chunks.add(current.toString());
+                current.setLength(0);
+                currentBytes = 0;
+            }
+            current.appendCodePoint(codePoint);
+            currentBytes += chrBytes;
+            index += chrCount;
+        }
+        if (current.length() > 0 || chunks.isEmpty()) {
+            chunks.add(current.toString());
+        }
+        return chunks;
+    }
+
+    private static void postNtfyChunk(String message) throws Exception {
+        org.json.JSONObject body = new org.json.JSONObject();
+        body.put("topic", FIXED_DROP_TOPIC);
+        body.put("title", "TouchBridge diagnostics");
+        body.put("message", message);
+        byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
+        HttpURLConnection connection =
+                (HttpURLConnection) new URL("https://ntfy.sh/").openConnection();
+        connection.setRequestMethod("POST");
+        connection.setConnectTimeout(20000);
+        connection.setReadTimeout(45000);
+        connection.setDoOutput(true);
+        connection.setRequestProperty("Content-Type", "application/json");
+        connection.setRequestProperty("Accept", "application/json");
+        try (OutputStream out = connection.getOutputStream()) {
+            out.write(payload);
+        }
+        int code = connection.getResponseCode();
+        InputStream stream = code >= 200 && code < 300
+                ? connection.getInputStream() : connection.getErrorStream();
+        String response = "";
+        if (stream != null) {
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            byte[] chunk = new byte[4096];
+            int read;
+            try (InputStream in = stream) {
+                while ((read = in.read(chunk)) >= 0) {
+                    buffer.write(chunk, 0, read);
+                }
+            }
+            response = buffer.toString(StandardCharsets.UTF_8.name());
+        }
+        connection.disconnect();
+        if (code < 200 || code >= 300) {
+            String trimmed = response.trim();
+            throw new IOException("ntfy HTTP " + code + ": "
+                    + trimmed.substring(0, Math.min(160, trimmed.length())));
+        }
+    }
+
+    private static void showFixedDropResult(Activity activity, int chunks) {
+        new AlertDialog.Builder(activity)
+                .setTitle(R.string.diagnostics_fixed_uploaded_title)
+                .setMessage(activity.getString(
+                        R.string.diagnostics_fixed_uploaded_text, chunks))
+                .setPositiveButton(R.string.close, null)
+                .show();
     }
 
     private static String extractUploadUrl(String endpoint, String response) {
