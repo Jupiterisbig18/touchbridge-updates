@@ -1,0 +1,1 @@
+Diagnostics upload goes to a fixed drop address (no random link, no account): tap Upload on each phone, then say 'check the log'. File-host links remain as fallback.
