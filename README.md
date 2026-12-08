@@ -49,7 +49,7 @@ phone over Bluetooth:
 
 ## Download
 
-Latest signed APK: [TouchBridge-2.19.apk](https://github.com/Jupiterisbig18/touchbridge-updates/releases/download/v2.19/TouchBridge-2.19.apk)
+Latest signed APK: [TouchBridge-2.20.apk](https://github.com/Jupiterisbig18/touchbridge-updates/releases/download/v2.20/TouchBridge-2.20.apk)
 — or open the [latest release](https://github.com/Jupiterisbig18/touchbridge-updates/releases/latest)
 and download the APK from there.
 
