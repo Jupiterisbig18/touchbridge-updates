@@ -78,9 +78,14 @@ public class ControllerActivity extends android.app.Activity {
     private boolean userDisconnected;
     private int reconnectAttempts;
 
+    private android.content.BroadcastReceiver systemReceiver;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        DiagLog.init(this);
+        DiagLog.log(this, "CONTROLLER", "controller activity onCreate", "");
+        registerSystemReceiver();
         setContentView(R.layout.activity_controller);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
@@ -248,9 +253,55 @@ public class ControllerActivity extends android.app.Activity {
         }
     }
 
+    private void registerSystemReceiver() {
+        try {
+            android.content.IntentFilter filter = new android.content.IntentFilter();
+            filter.addAction(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED);
+            filter.addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED);
+            filter.addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED);
+            filter.addAction(Intent.ACTION_SCREEN_OFF);
+            filter.addAction(Intent.ACTION_SCREEN_ON);
+            systemReceiver = new android.content.BroadcastReceiver() {
+                @Override
+                public void onReceive(android.content.Context context, Intent intent) {
+                    if (intent == null || intent.getAction() == null) {
+                        return;
+                    }
+                    String detail = "";
+                    if (android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED.equals(intent.getAction())) {
+                        int state = intent.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, -1);
+                        int prev = intent.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_PREVIOUS_STATE, -1);
+                        detail = "btState " + prev + "->" + state
+                                + " (10=off 11=turning_on 12=on 13=turning_off)"
+                                + " linkConnected=" + (client != null && client.isConnected());
+                    } else if (intent.getAction().contains("ACL")) {
+                        detail = String.valueOf(intent.getParcelableExtra(
+                                android.bluetooth.BluetoothDevice.EXTRA_DEVICE))
+                                + " linkConnected=" + (client != null && client.isConnected());
+                    }
+                    DiagLog.log(context, "CONTROLLER", "broadcast " + intent.getAction(), detail);
+                }
+            };
+            registerReceiver(systemReceiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void unregisterSystemReceiver() {
+        try {
+            if (systemReceiver != null) {
+                unregisterReceiver(systemReceiver);
+                systemReceiver = null;
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        DiagLog.log(this, "CONTROLLER", "controller onResume",
+                "linkConnected=" + (client != null && client.isConnected()));
         if (Permissions.hasBluetoothConnect(this)) {
             loadDevices();
         }
@@ -258,6 +309,10 @@ public class ControllerActivity extends android.app.Activity {
 
     @Override
     protected void onDestroy() {
+        DiagLog.log(this, "CONTROLLER", "controller onDestroy",
+                "linkConnected=" + (client != null && client.isConnected())
+                        + " finishing=" + isFinishing());
+        unregisterSystemReceiver();
         userDisconnected = true;
         cancelReconnect();
         mainHandler.removeCallbacksAndMessages(null);
@@ -403,7 +458,7 @@ public class ControllerActivity extends android.app.Activity {
         connectButton.setEnabled(true);
         touchpad.setConnected(false);
 
-        client = new BluetoothClient(device, new BluetoothClient.Listener() {
+        client = new BluetoothClient(this, device, new BluetoothClient.Listener() {
             @Override
             public void onConnected(String deviceName) {
                 runOnUiThread(() -> {
@@ -877,7 +932,8 @@ public class ControllerActivity extends android.app.Activity {
                 getString(R.string.controller_box_size),
                 getString(R.string.controller_pattern_position),
                 getString(R.string.controller_keyboard_input),
-                getString(R.string.updates_and_help)
+                getString(R.string.updates_and_help),
+                getString(R.string.diagnostics_title)
         };
         new android.app.AlertDialog.Builder(this)
                 .setTitle(R.string.controller_settings)
@@ -890,6 +946,8 @@ public class ControllerActivity extends android.app.Activity {
                         showPatternPositionDialog();
                     } else if (which == 3) {
                         showKeyboardDialog();
+                    } else if (which == 5) {
+                        DiagLog.showDialog(this);
                     } else {
                         startActivity(new Intent(this, UpdateActivity.class));
                     }
