@@ -1,6 +1,6 @@
 {
-  "versionCode": 30,
-  "versionName": "2.19",
-  "apkUrl": "https://raw.githubusercontent.com/Jupiterisbig18/touchbridge-updates/main/TouchBridge-2.19.apk",
-  "notes": "Receiver battery used since connect on the controller, and a full-screen outline mode with Back/Home/Recents at the bottom of the outline."
+  "versionCode": 31,
+  "versionName": "2.20",
+  "apkUrl": "https://raw.githubusercontent.com/Jupiterisbig18/touchbridge-updates/main/TouchBridge-2.20.apk",
+  "notes": "Disconnect diagnostics: both sides now log link drops (who closed, EOF/timeout/watchdog, Bluetooth/screen/battery events). Open the log on each phone and Upload to GitHub to send it."
 }
