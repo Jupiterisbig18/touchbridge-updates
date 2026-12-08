@@ -16,6 +16,23 @@ public final class DiagLogTest {
     }
 
     @Test
+    public void chunkTextRespectsByteLimit() {
+        String longText = "a".repeat(6000);
+        java.util.List<String> chunks = DiagLog.chunkText(longText, 2500);
+        org.junit.Assert.assertEquals(3, chunks.size());
+        for (String chunk : chunks) {
+            org.junit.Assert.assertTrue(
+                    chunk.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= 2500);
+        }
+        org.junit.Assert.assertEquals(longText, String.join("", chunks));
+    }
+
+    @Test
+    public void chunkTextShortTextIsOneChunk() {
+        org.junit.Assert.assertEquals(1, DiagLog.chunkText("hello", 2500).size());
+    }
+
+    @Test
     public void redactMacsLeavesOtherTextAlone() {
         assertEquals("12:34:56 not a mac", DiagLog.redactMacs("12:34:56 not a mac"));
         assertEquals("", DiagLog.redactMacs(null));
