@@ -36,6 +36,8 @@ public class ReceiverActivity extends android.app.Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        DiagLog.init(this);
+        DiagLog.log(this, "RECEIVER", "receiver activity onCreate", "");
         setContentView(R.layout.activity_receiver);
 
         statusText = findViewById(R.id.statusText);
@@ -72,6 +74,7 @@ public class ReceiverActivity extends android.app.Activity {
         findViewById(R.id.buttonBattery).setOnClickListener(v -> showBatteryDialog());
         findViewById(R.id.buttonUpdates).setOnClickListener(v -> startActivity(
                 new Intent(this, UpdateActivity.class)));
+        findViewById(R.id.buttonDiagnostics).setOnClickListener(v -> DiagLog.showDialog(this));
 
         updatingSwitch = true;
         soundSwitch.setChecked(Prefs.isSoundRescueEnabled(this));
