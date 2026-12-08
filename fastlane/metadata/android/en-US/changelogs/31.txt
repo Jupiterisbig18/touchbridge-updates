@@ -1,0 +1,1 @@
+Disconnect diagnostics on both sides: timestamped logs of who closed the Bluetooth link and why, viewable/shareable/uploadable to GitHub from the app.
