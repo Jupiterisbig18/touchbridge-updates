@@ -59,6 +59,14 @@
     <string name="controller_battery_mah">~%1$d mAh used</string>
     <string name="controller_fullscreen">Full screen</string>
     <string name="controller_exit_fullscreen">Exit</string>
+    <string name="diagnostics_title">Diagnostics log</string>
+    <string name="diagnostics_share">Share</string>
+    <string name="diagnostics_upload_github">Upload to GitHub</string>
+    <string name="diagnostics_upload_failed">Could not open GitHub. Use Share instead and send the log text.</string>
+    <string name="diagnostics_clear">Clear</string>
+    <string name="diagnostics_cleared">Diagnostics log cleared</string>
+    <string name="diagnostics_empty">No diagnostics recorded yet. Connect once, reproduce a disconnect, then open this log.</string>
+    <string name="diagnostics_button">Diagnostics log</string>
     <string name="controller_no_devices">No paired phones. Pair the receiver in Bluetooth settings first.</string>
     <string name="controller_hint">Drag to move the cursor. Tap to click. Two fingers scroll. Long-press for a long press.</string>
     <string name="controller_box_size">Outline box size</string>
