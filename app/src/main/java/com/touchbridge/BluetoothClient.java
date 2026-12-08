@@ -32,6 +32,7 @@ public final class BluetoothClient {
 
     private static final int QUEUE_CAPACITY = 2048;
 
+    private final android.content.Context context;
     private final BluetoothDevice device;
     private final Listener listener;
     private final BlockingQueue<byte[]> outbound = new LinkedBlockingQueue<>(QUEUE_CAPACITY);
@@ -39,6 +40,9 @@ public final class BluetoothClient {
     private volatile boolean running;
     private volatile boolean connected;
     private volatile boolean senderRunning;
+    /** True when this side closed the socket on purpose (timeout/close/error). */
+    private volatile boolean localClose;
+    private volatile String localCloseReason = "";
     private volatile long lastReadMs;
     private Thread thread;
     private Thread senderThread;
@@ -49,8 +53,20 @@ public final class BluetoothClient {
     private boolean notified;
 
     public BluetoothClient(BluetoothDevice device, Listener listener) {
+        this(null, device, listener);
+    }
+
+    public BluetoothClient(android.content.Context context, BluetoothDevice device, Listener listener) {
+        this.context = context == null ? null : context.getApplicationContext();
         this.device = device;
         this.listener = listener;
+        if (this.context != null) {
+            DiagLog.init(this.context);
+        }
+    }
+
+    private void diag(String event, String detail) {
+        DiagLog.log(context, "CONTROLLER", event, detail);
     }
 
     public boolean isConnected() {
@@ -61,13 +77,21 @@ public final class BluetoothClient {
         if (running) {
             return;
         }
+        localClose = false;
+        localCloseReason = "";
         running = true;
         notified = false;
+        diag("connect() requested", safeDevice());
         thread = new Thread(this::runConnection, "TouchBridge-BluetoothClient");
         thread.start();
     }
 
     public void close() {
+        boolean wasConnected = connected;
+        localClose = true;
+        localCloseReason = "close() caller=" + callerStack();
+        diag("close() called locally", "wasConnected=" + wasConnected
+                + " caller=" + localCloseReason);
         running = false;
         senderRunning = false;
         connected = false;
@@ -211,6 +235,7 @@ public final class BluetoothClient {
 
             socket = device.createRfcommSocketToServiceRecord(Protocol.SERVICE_UUID);
             socket.connect();
+            diag("socket.connect() OK", safeDevice());
             input = new DataInputStream(socket.getInputStream());
             output = new DataOutputStream(socket.getOutputStream());
 
@@ -219,6 +244,7 @@ public final class BluetoothClient {
                 output.writeInt(Protocol.VERSION);
                 output.flush();
             }
+            diag("HELLO sent", "protocol=" + Protocol.VERSION);
 
             connected = true;
             senderRunning = true;
@@ -237,6 +263,8 @@ public final class BluetoothClient {
                     int width = input.readInt();
                     int height = input.readInt();
                     String welcomeName = input.readUTF();
+                    diag("WELCOME received", "protocol=" + version + " "
+                            + width + "x" + height + " model=" + welcomeName);
                     listener.onWelcome(version, width, height, welcomeName);
                 } else if (command == Protocol.CMD_PONG) {
                     input.readLong();
@@ -256,13 +284,24 @@ public final class BluetoothClient {
                 }
             }
         } catch (SecurityException error) {
+            diag("runConnection SecurityException", String.valueOf(error.getMessage()));
             notifyError("Bluetooth permission is missing");
         } catch (IOException error) {
+            diag("runConnection IOException", error.getClass().getSimpleName()
+                    + " running=" + running + " connected=" + connected
+                    + " localClose=" + localClose + " (" + localCloseReason + ")"
+                    + " lastReadAgeMs=" + (lastReadMs > 0
+                        ? System.currentTimeMillis() - lastReadMs : -1)
+                    + " msg=" + error.getMessage());
             if (running && !connected) {
                 notifyError(error.getMessage() == null ? "Could not connect" : error.getMessage());
             }
         } finally {
             boolean wasConnected = connected;
+            diag("runConnection exiting", "wasConnected=" + wasConnected
+                    + " localClose=" + localClose + " (" + localCloseReason + ")"
+                    + " lastReadAgeMs=" + (lastReadMs > 0
+                        ? System.currentTimeMillis() - lastReadMs : -1));
             connected = false;
             running = false;
             senderRunning = false;
@@ -296,7 +335,9 @@ public final class BluetoothClient {
             }
             long idle = System.currentTimeMillis() - lastReadMs;
             if (lastReadMs > 0 && idle > 20000L) {
-                connectionLost(new IOException("Link timed out"));
+                diag("ping watchdog: no data for " + idle + "ms, closing link locally",
+                        "we initiated this close (receiver may log EOF)");
+                connectionLost(new IOException("Link timed out after " + idle + "ms with no data"));
                 break;
             }
             sendPing();
@@ -326,6 +367,9 @@ public final class BluetoothClient {
         } catch (InterruptedException ignored) {
             Thread.currentThread().interrupt();
         } catch (IOException error) {
+            diag("senderLoop IOException", error.getClass().getSimpleName()
+                    + " senderRunning=" + senderRunning + " localClose=" + localClose
+                    + " msg=" + error.getMessage());
             if (senderRunning) {
                 connectionLost(error);
             }
@@ -336,6 +380,10 @@ public final class BluetoothClient {
         if (!connected && !senderRunning) {
             return;
         }
+        diag("connectionLost() closing locally", error.getClass().getSimpleName()
+                + ": " + error.getMessage());
+        localClose = true;
+        localCloseReason = "connectionLost: " + error.getMessage();
         connected = false;
         running = false;
         senderRunning = false;
@@ -343,6 +391,38 @@ public final class BluetoothClient {
         socket = null;
         interruptSender();
         notifyDisconnected(error.getMessage() == null ? "Connection lost" : error.getMessage());
+    }
+
+    private String safeDevice() {
+        try {
+            String name = device.getName();
+            String address = device.getAddress();
+            return (name == null ? "?" : name) + " (" + (address == null ? "?" : address) + ")";
+        } catch (Throwable ignored) {
+            return "?";
+        }
+    }
+
+    private static String callerStack() {
+        try {
+            StackTraceElement[] trace = Thread.currentThread().getStackTrace();
+            StringBuilder sb = new StringBuilder();
+            int added = 0;
+            for (int i = 2; i < trace.length && added < 4; i++) {
+                String cn = trace[i].getClassName();
+                if (cn.contains("BluetoothClient")) {
+                    continue;
+                }
+                if (sb.length() > 0) {
+                    sb.append(" <- ");
+                }
+                sb.append(trace[i].getMethodName());
+                added++;
+            }
+            return sb.toString();
+        } catch (Throwable ignored) {
+            return "?";
+        }
     }
 
     private void interruptSender() {
