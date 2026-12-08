@@ -1,6 +1,6 @@
 {
-  "versionCode": 32,
-  "versionName": "2.21",
-  "apkUrl": "https://raw.githubusercontent.com/Jupiterisbig18/touchbridge-updates/main/TouchBridge-2.21.apk",
-  "notes": "Diagnostics Upload button now uploads directly from the app (no GitHub account/login): anonymous temporary host, Bluetooth MACs redacted, gives you a link to share. GitHub button kept as fallback."
+  "versionCode": 33,
+  "versionName": "2.22",
+  "apkUrl": "https://raw.githubusercontent.com/Jupiterisbig18/touchbridge-updates/main/TouchBridge-2.22.apk",
+  "notes": "Diagnostics Upload now sends to a fixed drop address baked into the app (no random link to copy, no account): tap Upload on each phone, then say 'check the log'. File-host link upload remains as fallback."
 }
