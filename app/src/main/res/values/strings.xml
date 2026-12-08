@@ -70,6 +70,8 @@
     <string name="diagnostics_copy_link">Copy link</string>
     <string name="diagnostics_link_copied">Link copied</string>
     <string name="diagnostics_upload_failed_all">Upload failed on all hosts. Try Share instead and send the log text.</string>
+    <string name="diagnostics_fixed_uploaded_title">Sent to diagnostics drop</string>
+    <string name="diagnostics_fixed_uploaded_text">Log sent (%1$d parts). No link to copy — just tell OpenCode: check the log.</string>
     <string name="diagnostics_clear">Clear</string>
     <string name="diagnostics_cleared">Diagnostics log cleared</string>
     <string name="diagnostics_empty">No diagnostics recorded yet. Connect once, reproduce a disconnect, then open this log.</string>
