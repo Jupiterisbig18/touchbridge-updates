@@ -7,9 +7,27 @@ versions, so this fingerprint identifies builds made by this project.
 Verify a download yourself:
 
 ```bash
-apksigner verify --print-certs TouchBridge-2.19.apk
-sha256sum TouchBridge-2.19.apk
+apksigner verify --print-certs TouchBridge-2.20.apk
+sha256sum TouchBridge-2.20.apk
 ```
+
+## 2.20 (versionCode 31)
+
+| Field | Value |
+|---|---|
+| APK | `TouchBridge-2.20.apk` |
+| SHA-256 | `1b90381e727d80e7de701d29ae2df18040ca151e053a0dd3156a358897ee44b7` |
+| Signer DN | `CN=TouchBridge, OU=Personal, O=TouchBridge, L=Local, ST=Local, C=IN` |
+| Certificate SHA-256 | `b79448eaf869c8d00ef691b5a9ca9818d65234ac5b0db15e100d744137d6bd7b` |
+
+Changes: persistent disconnect diagnostics on both roles. Connects, accepts,
+EOF/IOException exits, watchdog timeouts (which side closed), Bluetooth
+adapter/ACL and screen on/off broadcasts, keepalive-alarm state (including
+whether battery optimization is ignored), service start/stop/task-removed and
+boot events are timestamped to
+`Android/data/com.touchbridge/files/touchbridge-diagnostics.log`. The log can
+be viewed, shared, or uploaded to this repo as a pre-filled GitHub issue from
+the receiver screen (Diagnostics log button) or the controller Settings menu.
 
 ## 2.19 (versionCode 30)
 
